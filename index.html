@@ -411,7 +411,7 @@ nav#tabbar .tab.active{ opacity:1; font-weight:bold; border-top:3px solid var(--
 
       <div class="section-title collapse-toggle" data-target="rw-billsdue" style="margin-top:18px;">BILLS DUE <span class="info-dot info-toggle" data-target="info-bills">&#9432;</span><span class="collapse-arrow" id="arrow-rw-billsdue">&#9662;</span></div>
       <div id="rw-billsdue" class="list">
-        <div class="info-box" id="info-bills">Unpaid bills due within the window set above, using whichever amount &mdash; full or minimum &mdash; you've set for each one.</div>
+        <div class="info-box" id="info-bills">Unpaid bills due within the window set above, using whichever amount &mdash; full or minimum &mdash; you've set for each one. Recurring bills count again on their next date if it lands in the window, even before you roll over to the new month.</div>
         <div class="line">
           due in next <span id="rw-windowDaysEcho">30</span> days &mdash; <strong id="rw-billsSum">$0.00</strong>
         </div>
@@ -798,12 +798,48 @@ function monthlyToClearText(p){
   return 'pay ' + fmt(Math.ceil(num(p.amount) / months)) + '/mo to clear in time';
 }
 
+/* A recurring bill or income entry only moves to its next date when the month
+   is rolled over, so one paid on the 5th still says "the 5th" until then.
+   Forecasts can't wait for that: look ahead by the recurrence and count every
+   later occurrence that lands inside the window, rollover or not. Only the
+   current month onward — months already closed are the rollover's job. */
+function recurrenceStep(r){ return r === 'monthly' ? 1 : (r === 'quarterly' ? 3 : 0); }
+
+function upcomingDates(dateStr, recurrence, days){
+  var step = recurrenceStep(recurrence);
+  var out = [];
+  if(!step || !dateStr) return out;
+  var now = todayMid();
+  var thisMonth = now.getFullYear() * 12 + now.getMonth();
+  var d = addMonths(dateStr, step);
+  var guard = 0;
+  while(daysUntil(d) <= days && guard++ < 60){
+    if(monthIndex(d) >= thisMonth) out.push(d);
+    d = addMonths(d, step);
+  }
+  return out;
+}
+
+function withDate(item, field, date){
+  var copy = {};
+  for(var k in item) copy[k] = item[k];
+  copy[field] = date;
+  copy.projected = true;
+  return copy;
+}
+
 function billsInWindow(days){
-  return DATA.bills.filter(function(b){
+  var due = DATA.bills.filter(function(b){
     if(b.paid) return false;
     var d = daysUntil(b.dueDate);
     return d <= days;
-  }).sort(function(a,b){ return daysUntil(a.dueDate) - daysUntil(b.dueDate); });
+  });
+  DATA.bills.forEach(function(b){
+    upcomingDates(b.dueDate, b.recurrence, days).forEach(function(d){
+      due.push(withDate(b, 'dueDate', d));
+    });
+  });
+  return due.sort(function(a,b){ return daysUntil(a.dueDate) - daysUntil(b.dueDate); });
 }
 function billsDueSum(days){
   return billsInWindow(days).reduce(function(s,b){ return s + billAmount(b); }, 0);
@@ -824,10 +860,19 @@ function acctWithdrawalsSum(acctId, days){
 }
 
 function incomeInWindow(days, confidences){
-  return DATA.income.filter(function(i){
+  var expected = DATA.income.filter(function(i){
     if(i.received) return false;
     return confidences.indexOf(i.confidence) !== -1 && daysUntil(i.expectedDate) <= days;
   });
+  // Recurring income looks ahead the same way bills do, so a forecast that
+  // counts next month's bills also counts next month's paycheck.
+  DATA.income.forEach(function(i){
+    if(confidences.indexOf(i.confidence) === -1) return;
+    upcomingDates(i.expectedDate, i.recurrence, days).forEach(function(d){
+      expected.push(withDate(i, 'expectedDate', d));
+    });
+  });
+  return expected;
 }
 function incomeSum(days, confidences){
   return incomeInWindow(days, confidences).reduce(function(s,i){ return s + num(i.amount); }, 0);
