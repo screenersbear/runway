@@ -223,6 +223,10 @@ main{
   align-items:center; justify-content:center; padding:24px;
 }
 .modal-overlay.open{ display:flex; }
+/* While a popup is open the page behind it must not scroll — dragging or
+   wheeling over a popup should only ever move the popup itself. */
+html.modal-open, html.modal-open body{ overflow:hidden; }
+.modal-overlay, .modal-card{ overscroll-behavior:contain; }
 .modal-card{
   background:var(--paper); border:2px solid var(--ink);
   width:100%; max-width:340px; max-height:80vh; overflow-y:auto;
@@ -732,49 +736,30 @@ function debtGroupAPromo(d){
 }
 function isGroupA(d){ return !!debtGroupAPromo(d); }
 
-function monthsSince(dateStr){
-  if(!dateStr) return 0;
-  var today = todayMid();
-  var parts = dateStr.split('-');
-  var y = Number(parts[0]), m = Number(parts[1])-1;
-  var months = (today.getFullYear()*12+today.getMonth()) - (y*12+m);
-  return Math.max(months, 0);
-}
-
-function monthName(dateStr){
-  if(!dateStr) return '';
-  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var parts = dateStr.split('-');
-  return months[Number(parts[1])-1];
-}
-
+/* Deferred interest quietly accrues at the revert APR from the day the promo
+   started, and all of it lands if the balance isn't cleared by the deadline.
+   So the app works it out itself from the start date, the amount, and the
+   revert APR — nothing to re-enter from a statement each month. Simple daily
+   accrual (balance x APR x days/365); an estimate, since it uses the amount
+   as it stands today. */
 function accruedEstimate(p){
-  if(!p) return null;
-  if(p.accruedSnapshot != null && p.accruedSnapshotDate){
-    var months = monthsSince(p.accruedSnapshotDate);
-    var monthly = p.monthlyAccrual != null ? num(p.monthlyAccrual) : (num(p.amount) * (num(p.revertApr) / 100) / 12);
-    return {
-      value: num(p.accruedSnapshot) + monthly * months,
-      freshnessText: 'est. from ' + monthName(p.accruedSnapshotDate) + ' statement',
-      stale: (-daysUntil(p.accruedSnapshotDate)) > 35
-    };
-  }
-  if(p.promoStartDate){
-    var years = Math.max((-daysUntil(p.promoStartDate)) / 365, 0);
-    return {
-      value: num(p.amount) * (num(p.revertApr) / 100) * years,
-      freshnessText: 'rough estimate from plan start date',
-      stale: false
-    };
-  }
-  return null;
+  if(!p || !p.promoStartDate || p.revertApr == null) return null;
+  var years = Math.max(-daysUntil(p.promoStartDate), 0) / 365;
+  return {
+    value: num(p.amount) * (num(p.revertApr) / 100) * years,
+    freshnessText: 'worked out from the ' + fmtDate(p.promoStartDate) + ' start date'
+  };
 }
 
 function costOfMissingText(p){
   if(!p) return '';
   if(p.promoType === 'deferredInterest'){
     var est = accruedEstimate(p);
-    return est ? ('~' + fmt(est.value) + ' hits if late (' + est.freshnessText + ')') : 'Interest amount unknown — add it';
+    if(est) return '~' + fmt(est.value) + ' hits if late (' + est.freshnessText + ')';
+    var missing = [];
+    if(!p.promoStartDate) missing.push('promo start date');
+    if(p.revertApr == null) missing.push('revert APR');
+    return 'Interest amount unknown — add the ' + missing.join(' and ') + ' and the app will work it out';
   }
   if(p.promoType === 'zeroPct'){
     return p.revertApr != null ? 'starts charging ' + num(p.revertApr).toFixed(2) + '% — no lump' : 'reverts to unknown rate — no lump';
@@ -1148,7 +1133,6 @@ function bombRowHtml(d, globalIdx, groupIdx, groupLen){
     : 'no deadline set — add one';
   var costText = costOfMissingText(promo);
   var clearText = monthlyToClearText(promo);
-  var nudgeText = (est && est.stale) ? 'update from latest statement' : '';
   var namePart = promo.name ? escapeHtml(d.name) + ' <span class="muted">(' + escapeHtml(promo.name) + ')</span>' : escapeHtml(d.name);
   return '<div class="debt-row" data-id="'+d.id+'">' +
     '<div class="debt-top">' +
@@ -1163,7 +1147,6 @@ function bombRowHtml(d, globalIdx, groupIdx, groupLen){
     '<div class="debt-signals'+(escalation?' '+escalation:'')+'">' + deadlineText + '</div>' +
     (costText ? '<div class="debt-signals">' + costText + '</div>' : '') +
     (clearText ? '<div class="debt-signals">' + clearText + '</div>' : '') +
-    (nudgeText ? '<div class="debt-signals muted">' + nudgeText + '</div>' : '') +
     '<div class="item-actions">' +
       '<button data-act="edit-debt" data-id="'+d.id+'" type="button">edit</button>' +
       '<button data-act="del-debt" data-id="'+d.id+'" type="button">delete</button>' +
@@ -1356,6 +1339,36 @@ function accountFormHtml(a){
     '</div>' +
   '</div>';
 }
+
+/* Page scroll lock for every popup. Watching the overlay's own "open" class
+   covers all of them (forms, mark-paid, weekly list, ...) without touching each
+   place that opens one. Hiding the page scrollbar would nudge the centered
+   column sideways on desktop, so its width is added back as padding. */
+(function(){
+  var overlay = document.getElementById('modalOverlay');
+  var locked = false;
+  function sync(){
+    var open = overlay.classList.contains('open');
+    if(open === locked) return;
+    locked = open;
+    var root = document.documentElement;
+    if(open){
+      var bar = window.innerWidth - root.clientWidth;
+      document.body.style.paddingRight = bar > 0 ? bar + 'px' : '';
+      root.classList.add('modal-open');
+    } else {
+      root.classList.remove('modal-open');
+      document.body.style.paddingRight = '';
+    }
+  }
+  new MutationObserver(sync).observe(overlay, { attributes:true, attributeFilter:['class'] });
+  // iOS can still drag the page under a fixed overlay: stop touch drags that
+  // begin on the dim area, or inside a popup too short to scroll anyway.
+  overlay.addEventListener('touchmove', function(e){
+    var card = e.target.closest ? e.target.closest('.modal-card') : null;
+    if(!card || card.scrollHeight <= card.clientHeight) e.preventDefault();
+  }, { passive:false });
+})();
 
 var pendingPaidCheckbox = null;
 var pendingReceivedCheckbox = null;
@@ -1607,14 +1620,9 @@ function openBillForm(existing){
         var revertRaw = row.querySelector('.f-debt-revert').value;
         var revert = promoType === 'none' ? null : (revertRaw === '' ? null : num(revertRaw));
         var isDeferred = promoType === 'deferredInterest';
-        var snapRaw = row.querySelector('.f-debt-accrued-snap').value;
-        var accruedSnapshot = isDeferred && snapRaw !== '' ? num(snapRaw) : null;
-        var accruedSnapshotDate = isDeferred ? (row.querySelector('.f-debt-accrued-snap-date').value || null) : null;
-        var monthlyRaw = row.querySelector('.f-debt-monthly-accrual').value;
-        var monthlyAccrual = isDeferred && monthlyRaw !== '' ? num(monthlyRaw) : null;
         var promoStartDate = isDeferred ? (row.querySelector('.f-debt-promo-start').value || null) : null;
         return { id: uid(), name:name||null, amount:amount, apr:apr, promoType:promoType, promoDeadline:deadline, revertApr:revert,
-          accruedSnapshot:accruedSnapshot, accruedSnapshotDate:accruedSnapshotDate, monthlyAccrual:monthlyAccrual, promoStartDate:promoStartDate };
+          promoStartDate:promoStartDate };
       });
 
       var full = num(document.getElementById('f-bill-full').value);
@@ -1821,18 +1829,12 @@ function debtPromoRowHtml(p, idx){
         '</select>' +
       '</div>' +
       '<div class="form-row"><label>APR</label><input type="number" step="0.01" class="f-debt-apr" value="'+(p.apr!=null?p.apr:'')+'" placeholder="e.g. 24.99"></div>' +
+      '<div class="form-row promo-accrued-row" style="display:'+(promo==='deferredInterest'?'block':'none')+';">' +
+        '<label>PROMO START DATE</label><input type="date" class="f-debt-promo-start" value="'+(p.promoStartDate||'')+'">' +
+        '<p class="hint" style="padding-top:2px;">The day the promotion began. Interest at the revert APR below counts up from this date, so the app works out the deferred interest itself &mdash; nothing to update each month.</p>' +
+      '</div>' +
       '<div class="form-row promo-deadline-row" style="display:'+(hasPromo?'block':'none')+';"><label>PROMO DEADLINE</label><input type="date" class="f-debt-deadline" value="'+(p.promoDeadline||'')+'"></div>' +
       '<div class="form-row promo-revert-row" style="display:'+(hasPromo?'block':'none')+';"><label>REVERT APR (becomes the APR above once the promo ends)</label><input type="number" step="0.01" class="f-debt-revert" value="'+(p.revertApr!=null?p.revertApr:'')+'" placeholder="e.g. 28.74"></div>' +
-      '<div class="form-row promo-accrued-row" style="display:'+(promo==='deferredInterest'?'block':'none')+';">' +
-        '<label>SNAPSHOT AMOUNT</label><input type="number" step="0.01" class="f-debt-accrued-snap" value="'+(p.accruedSnapshot!=null?p.accruedSnapshot:'')+'" placeholder="e.g. 663.00">' +
-        '<p class="hint" style="padding-top:2px;">From your statement\'s Deferred Interest Calculation section: the Total Accrued Deferred Interest, the statement date below, and the Monthly Accrued figure if shown. Leave monthly blank to estimate it from the balance and APR.</p>' +
-      '</div>' +
-      '<div class="form-row promo-accrued-row" style="display:'+(promo==='deferredInterest'?'block':'none')+';"><label>SNAPSHOT DATE</label><input type="date" class="f-debt-accrued-snap-date" value="'+(p.accruedSnapshotDate||'')+'"></div>' +
-      '<div class="form-row promo-accrued-row" style="display:'+(promo==='deferredInterest'?'block':'none')+';"><label>MONTHLY ACCRUAL (optional)</label><input type="number" step="0.01" class="f-debt-monthly-accrual" value="'+(p.monthlyAccrual!=null?p.monthlyAccrual:'')+'" placeholder="e.g. 66.00"></div>' +
-      '<div class="form-row promo-accrued-row" style="display:'+(promo==='deferredInterest'?'block':'none')+';">' +
-        '<label>PLAN START DATE (fallback if no snapshot)</label><input type="date" class="f-debt-promo-start" value="'+(p.promoStartDate||'')+'">' +
-        '<p class="hint" style="padding-top:2px;">Only used to estimate accrued interest when there&rsquo;s no statement snapshot above &mdash; a rougher number since it ignores changing balances.</p>' +
-      '</div>' +
       '<button type="button" class="remove-row-btn">Remove this promo</button>' +
     '</div>' +
   '</div>';
@@ -1917,14 +1919,9 @@ function openDebtForm(existing){
       var revertRaw = row.querySelector('.f-debt-revert').value;
       var revert = promoType === 'none' ? null : (revertRaw === '' ? null : num(revertRaw));
       var isDeferred = promoType === 'deferredInterest';
-      var snapRaw = row.querySelector('.f-debt-accrued-snap').value;
-      var accruedSnapshot = isDeferred && snapRaw !== '' ? num(snapRaw) : null;
-      var accruedSnapshotDate = isDeferred ? (row.querySelector('.f-debt-accrued-snap-date').value || null) : null;
-      var monthlyRaw = row.querySelector('.f-debt-monthly-accrual').value;
-      var monthlyAccrual = isDeferred && monthlyRaw !== '' ? num(monthlyRaw) : null;
       var promoStartDate = isDeferred ? (row.querySelector('.f-debt-promo-start').value || null) : null;
       return { id: uid(), name:name||null, amount:amount, apr:apr, promoType:promoType, promoDeadline:deadline, revertApr:revert,
-        accruedSnapshot:accruedSnapshot, accruedSnapshotDate:accruedSnapshotDate, monthlyAccrual:monthlyAccrual, promoStartDate:promoStartDate };
+        promoStartDate:promoStartDate };
     });
     if(existing){
       existing.name = name; existing.apr = aprTop; existing.promos = promos;
