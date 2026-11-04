@@ -343,6 +343,8 @@ html.modal-open, html.modal-open body{ overflow:hidden; }
 .debt-rank button:active{ background:var(--ink); color:var(--paper); }
 .debt-name{ font-weight:bold; flex:1; }
 .debt-signals{ font-size:12.5px; line-height:18px; margin-top:4px; opacity:0.85; }
+.debt-amt-col{ display:flex; flex-direction:column; align-items:flex-end; }
+.debt-promo-bal{ text-align:right; white-space:nowrap; font-size:12.5px; line-height:18px; font-weight:bold; color:var(--danger); margin-top:2px; }
 .debt-signals.urgent{ color:var(--danger); font-weight:bold; opacity:1; }
 .debt-signals.warn{ color:var(--amber); font-weight:bold; opacity:1; }
 .priority-section-title{ font-size:13px; letter-spacing:1px; font-weight:bold; margin-top:16px; padding-bottom:4px; border-bottom:1px dashed rgba(26,26,46,0.3); }
@@ -736,6 +738,32 @@ function debtGroupAPromo(d){
 }
 function isGroupA(d){ return !!debtGroupAPromo(d); }
 
+/* A card can carry several promos with different deadlines. What the Priority
+   row is about is the promo(s) ending soonest — every promo sharing the
+   earliest deadline date — never the card's whole balance. */
+function endingPromos(d){
+  var first = debtGroupAPromo(d);
+  if(!first) return [];
+  if(!first.promoDeadline) return [first];
+  return (d.promos||[]).filter(function(p){
+    return (p.promoType === 'deferredInterest' || p.promoType === 'zeroPct') && p.promoDeadline === first.promoDeadline;
+  });
+}
+function promosAmount(list){
+  return list.reduce(function(s,p){ return s + num(p.amount); }, 0);
+}
+/* Estimated deferred interest that would land if the ending promos aren't
+   cleared in time; null when none of them is deferred interest / has enough info. */
+function endingRisk(list){
+  var total = 0, any = false;
+  list.forEach(function(p){
+    if(p.promoType !== 'deferredInterest') return;
+    var est = accruedEstimate(p);
+    if(est){ total += est.value; any = true; }
+  });
+  return any ? total : null;
+}
+
 /* Deferred interest quietly accrues at the revert APR from the day the promo
    started, and all of it lands if the balance isn't cleared by the deadline.
    So the app works it out itself from the start date, the amount, and the
@@ -767,6 +795,23 @@ function costOfMissingText(p){
   return '';
 }
 
+/* Several promos ending on the same day: one combined line. */
+function costOfEndingText(list){
+  var deferred = list.filter(function(p){ return p.promoType === 'deferredInterest'; });
+  var zero = list.filter(function(p){ return p.promoType === 'zeroPct'; });
+  var parts = [];
+  if(deferred.length){
+    var known = deferred.filter(function(p){ return !!accruedEstimate(p); });
+    if(known.length === deferred.length){
+      parts.push('~' + fmt(endingRisk(deferred)) + ' hits if late (worked out from the start dates)');
+    } else {
+      parts.push('Interest amount unknown for ' + (deferred.length - known.length) + ' of the promos — add each promo start date and revert APR');
+    }
+  }
+  if(zero.length) parts.push(zero.length + ' start' + (zero.length === 1 ? 's' : '') + ' charging a regular rate — no lump');
+  return parts.join(' · ');
+}
+
 function monthsUntilDeadline(dateStr){
   if(!dateStr) return null;
   var today = todayMid();
@@ -776,11 +821,16 @@ function monthsUntilDeadline(dateStr){
   return Math.max(months, 0);
 }
 
-function monthlyToClearText(p){
-  if(!p || !p.promoDeadline) return '';
-  var months = monthsUntilDeadline(p.promoDeadline);
-  if(months === 0) return 'pay ' + fmt(p.amount) + ' now — due this month';
-  return 'pay ' + fmt(Math.ceil(num(p.amount) / months)) + '/mo to clear in time';
+/* Monthly amount to clear the promo(s) ending — just their balance, not the
+   rest of the card. */
+function monthlyToClearText(list){
+  var deadline = list.length ? list[0].promoDeadline : null;
+  if(!deadline) return '';
+  var amount = promosAmount(list);
+  var what = list.length > 1 ? 'the ' + list.length + ' promos ending (' + fmt(amount) + ')' : 'the ' + fmt(amount) + ' promo';
+  var months = monthsUntilDeadline(deadline);
+  if(months === 0) return 'pay ' + fmt(amount) + ' now to clear ' + what + ' — due this month';
+  return 'pay ' + fmt(Math.ceil(amount / months)) + '/mo to clear ' + what + ' in time';
 }
 
 /* A recurring bill or income entry only moves to its next date when the month
@@ -1137,11 +1187,13 @@ function priorityOrderIsStale(){
 
 function bombRowHtml(d, globalIdx, groupIdx, groupLen){
   var promo = debtGroupAPromo(d);
-  var isBomb = promo.promoType === 'deferredInterest';
-  var est = isBomb ? accruedEstimate(promo) : null;
+  var ending = endingPromos(d);
+  var endingAmount = promosAmount(ending);
+  var isBomb = ending.some(function(p){ return p.promoType === 'deferredInterest'; });
+  var risk = isBomb ? endingRisk(ending) : null;
   var badgeClass = isBomb ? 'bomb' : 'reverts';
   var badgeText = isBomb
-    ? ('BOMB ' + (est ? '~'+fmt(est.value) : '?'))
+    ? ('BOMB ' + (risk !== null ? '~'+fmt(risk) : '?'))
     : ('REVERTS ' + (promo.revertApr!=null ? num(promo.revertApr).toFixed(2)+'%' : '?'));
   var dl = promo.promoDeadline;
   var dDays = dl ? daysUntil(dl) : null;
@@ -1149,9 +1201,9 @@ function bombRowHtml(d, globalIdx, groupIdx, groupLen){
   var deadlineText = dl
     ? (fmtDate(dl) + (dDays !== null ? ' &middot; ' + (dDays<0 ? 'OVERDUE' : (dDays+'d left')) : ''))
     : 'no deadline set — add one';
-  var costText = costOfMissingText(promo);
-  var clearText = monthlyToClearText(promo);
-  var namePart = promo.name ? escapeHtml(d.name) + ' <span class="muted">(' + escapeHtml(promo.name) + ')</span>' : escapeHtml(d.name);
+  var costText = ending.length > 1 ? costOfEndingText(ending) : costOfMissingText(promo);
+  var clearText = monthlyToClearText(ending);
+  var namePart = (ending.length === 1 && promo.name) ? escapeHtml(d.name) + ' <span class="muted">(' + escapeHtml(promo.name) + ')</span>' : escapeHtml(d.name);
   return '<div class="debt-row" data-id="'+d.id+'">' +
     '<div class="debt-top">' +
       '<div class="debt-rank">' +
@@ -1159,7 +1211,8 @@ function bombRowHtml(d, globalIdx, groupIdx, groupLen){
         '<button data-act="rank-down" data-id="'+d.id+'" type="button" ' + (groupIdx===groupLen-1?'disabled':'') + '>▼</button>' +
       '</div>' +
       '<span class="debt-name">#' + (globalIdx+1) + ' ' + namePart + '</span>' +
-      '<span class="item-amt">' + fmt(debtTotalBalance(d)) + '</span>' +
+      '<span class="debt-amt-col"><span class="item-amt">' + fmt(debtTotalBalance(d)) + '</span>' +
+        '<span class="debt-promo-bal">' + fmt(endingAmount) + ' promo ending</span></span>' +
     '</div>' +
     '<div class="debt-signals"><span class="badge '+badgeClass+'">'+badgeText+'</span></div>' +
     '<div class="debt-signals'+(escalation?' '+escalation:'')+'">' + deadlineText + '</div>' +
@@ -1199,9 +1252,11 @@ function renderPriorityTriageNote(groupA){
 
   var targets = groupA.map(function(d){
     var p = debtGroupAPromo(d);
+    var ending = endingPromos(d);
+    var endingAmount = promosAmount(ending);
     var months = monthsUntilDeadline(p.promoDeadline);
-    var monthly = months === null ? 0 : (months === 0 ? num(p.amount) : num(p.amount) / months);
-    return { debt:d, promo:p, monthly:monthly, isBomb: p.promoType === 'deferredInterest' };
+    var monthly = months === null ? 0 : (months === 0 ? endingAmount : endingAmount / months);
+    return { debt:d, promo:p, ending:ending, monthly:monthly, isBomb: ending.some(function(x){ return x.promoType === 'deferredInterest'; }) };
   });
   var totalNeeded = targets.reduce(function(s,t){ return s + t.monthly; }, 0);
   var surplus = confirmedLeftover();
@@ -1209,8 +1264,7 @@ function renderPriorityTriageNote(groupA){
 
   var bombs = targets.filter(function(t){ return t.isBomb; })
     .sort(function(a,b){
-      var ea = accruedEstimate(a.promo), eb = accruedEstimate(b.promo);
-      return (eb?eb.value:0) - (ea?ea.value:0);
+      return (endingRisk(b.ending) || 0) - (endingRisk(a.ending) || 0);
     });
   var reverts = targets.filter(function(t){ return !t.isBomb; });
   var ordered = bombs.concat(reverts);
@@ -1221,8 +1275,8 @@ function renderPriorityTriageNote(groupA){
   });
 
   var protectText = bombs.map(function(t){
-    var est = accruedEstimate(t.promo);
-    return escapeHtml(t.debt.name) + ' — ' + (est ? '~'+fmt(est.value) : '?') + ' at risk';
+    var risk = endingRisk(t.ending);
+    return escapeHtml(t.debt.name) + ' — ' + (risk !== null ? '~'+fmt(risk) : '?') + ' at risk';
   }).join(', ');
   var slipText = reverts.map(function(t){
     return escapeHtml(t.debt.name) + ' — 0%' + (t.promo.revertApr!=null ? ('&rarr;'+num(t.promo.revertApr).toFixed(2)+'%') : '') + ', no lump';
