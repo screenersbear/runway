@@ -788,7 +788,25 @@ function monthlyToClearText(p){
    Forecasts can't wait for that: look ahead by the recurrence and count every
    later occurrence that lands inside the window, rollover or not. Only the
    current month onward — months already closed are the rollover's job. */
-function recurrenceStep(r){ return r === 'monthly' ? 1 : (r === 'quarterly' ? 3 : 0); }
+/* Months between occurrences: 'monthly' 1, 'quarterly' 3 (stored name kept so
+   saved data still works; shown as "every 3 months"), 'semiannual' 6,
+   'yearly' 12. 'once' (or anything unknown) is 0 = doesn't repeat. */
+function recurrenceStep(r){
+  return r === 'monthly' ? 1 : (r === 'quarterly' ? 3 : (r === 'semiannual' ? 6 : (r === 'yearly' ? 12 : 0)));
+}
+function recurrenceBadgeText(r){
+  return r === 'quarterly' ? 'EVERY 3 MONTHS' : (r === 'semiannual' ? 'EVERY 6 MONTHS' : (r === 'yearly' ? 'YEARLY' : ''));
+}
+/* The REPEATS dropdown, shared by bills and income. `done` is the verb
+   that makes it roll forward: "paid" for a bill, "received" for income. */
+function repeatOptionsHtml(selected, done){
+  function opt(val, text){ return '<option value="'+val+'" '+(selected===val?'selected':'')+'>'+text+'</option>'; }
+  return opt('monthly', 'Recurring monthly — rolls to next month when '+done) +
+    opt('quarterly', 'Recurring every 3 months — rolls forward 3 months when '+done) +
+    opt('semiannual', 'Recurring every 6 months — rolls forward 6 months when '+done) +
+    opt('yearly', 'Recurring yearly — rolls forward a year when '+done) +
+    opt('once', 'One-time — doesn’t roll over');
+}
 
 function upcomingDates(dateStr, recurrence, days){
   var step = recurrenceStep(recurrence);
@@ -1025,7 +1043,7 @@ function billRowHtml(b){
   var dueSoon = !b.paid && d <= 5;
   var overdue = !b.paid && d < 0;
   var badge = dueSoon ? '<span class="badge due-soon">DUE ' + (d<0 ? 'OVERDUE' : (d+'d')) + '</span>' : '';
-  var onceBadge = b.carriedOver ? '<span class="badge reverts">PREVIOUS MONTH</span>' : (b.recurrence === 'once' ? '<span class="badge onetime">ONE-TIME</span>' : (b.recurrence === 'quarterly' ? '<span class="badge onetime">QUARTERLY</span>' : ''));
+  var onceBadge = b.carriedOver ? '<span class="badge reverts">PREVIOUS MONTH</span>' : (b.recurrence === 'once' ? '<span class="badge onetime">ONE-TIME</span>' : (recurrenceStep(b.recurrence) > 1 ? '<span class="badge onetime">'+recurrenceBadgeText(b.recurrence)+'</span>' : ''));
   var debtBadge = b.linkedDebtId ? '<span class="badge onetime">&#8594; TRACKED AS DEBT</span>' : '';
   var paidFromText = billPaidFromLabel(b);
   var paidFromBadge = '<span class="badge ' + (paidFromText === 'None' ? 'paidfrom-none' : 'paidfrom') + '">PAID FROM: ' + escapeHtml(paidFromText.toUpperCase()) + '</span>';
@@ -1071,7 +1089,7 @@ function renderBills(){
 function incomeRowHtml(i){
   var badgeClass = i.received ? 'received' : i.confidence;
   var badgeText = i.received ? 'RECEIVED' : i.confidence.toUpperCase();
-  var recurBadge = i.recurrence === 'monthly' ? '<span class="badge onetime">MONTHLY</span>' : (i.recurrence === 'quarterly' ? '<span class="badge onetime">QUARTERLY</span>' : '');
+  var recurBadge = i.recurrence === 'monthly' ? '<span class="badge onetime">MONTHLY</span>' : (recurrenceStep(i.recurrence) > 1 ? '<span class="badge onetime">'+recurrenceBadgeText(i.recurrence)+'</span>' : '');
   return '<div class="item" data-id="'+i.id+'">' +
     '<div class="item-top">' +
       '<span class="item-name">' + escapeHtml(i.name) + '</span>' +
@@ -1499,9 +1517,7 @@ function billFormHtml(b){
     '<div class="form-row"><label><input type="checkbox" id="f-bill-autopay" '+(b.autopay?'checked':'')+' style="width:auto;"> Autopay enabled</label></div>' +
     '<div class="form-row"><label>REPEATS</label>' +
       '<select id="f-bill-recurring">' +
-        '<option value="monthly" '+(recurrence==='monthly'?'selected':'')+'>Recurring monthly — rolls to next month when paid</option>' +
-        '<option value="quarterly" '+(recurrence==='quarterly'?'selected':'')+'>Recurring quarterly — rolls forward 3 months when paid</option>' +
-        '<option value="once" '+(recurrence==='once'?'selected':'')+'>One-time — doesn’t roll over</option>' +
+        repeatOptionsHtml(recurrence, 'paid') +
       '</select>' +
     '</div>' +
     '<div class="form-row"><label><input type="checkbox" id="f-bill-paid" '+(b.paid?'checked':'')+' style="width:auto;"> Paid</label></div>' +
@@ -1686,9 +1702,7 @@ function incomeFormHtml(i){
     '</div>' +
     '<div class="form-row"><label>REPEATS</label>' +
       '<select id="f-inc-recurring">' +
-        '<option value="monthly" '+(recurrence==='monthly'?'selected':'')+'>Recurring monthly — rolls to next month when received</option>' +
-        '<option value="quarterly" '+(recurrence==='quarterly'?'selected':'')+'>Recurring quarterly — rolls forward 3 months when received</option>' +
-        '<option value="once" '+(recurrence==='once'?'selected':'')+'>One-time — doesn’t roll over</option>' +
+        repeatOptionsHtml(recurrence, 'received') +
       '</select>' +
     '</div>' +
     '<div class="form-row"><label><input type="checkbox" id="f-inc-received" '+(i.received?'checked':'')+' style="width:auto;"> Received (you\'ll be asked whether it\'s already in a balance or should be added)</label></div>' +
@@ -2335,7 +2349,7 @@ function monthIndex(dateStr){
    occurrence in the current month or later. Bills paid within their own
    month are left alone — they sit in Paid until the rollover, as usual. */
 function settleLaggingRecurring(b){
-  var step = b.recurrence === 'monthly' ? 1 : (b.recurrence === 'quarterly' ? 3 : 0);
+  var step = recurrenceStep(b.recurrence);
   if(!step || !b.paid || b.carriedOver || !b.dueDate) return false;
   var now = todayMid();
   var thisMonth = now.getFullYear() * 12 + now.getMonth();
@@ -2361,10 +2375,14 @@ function startNextMonth(){
   DATA.bills = DATA.bills.filter(function(b){ return !(b.carriedOver && b.paid); });
   var carried = [];
   DATA.bills.forEach(function(b){
-    var step = b.recurrence === 'monthly' ? 1 : (b.recurrence === 'quarterly' ? 3 : 0);
+    var step = recurrenceStep(b.recurrence);
     if(!step) return;
     if(b.paid){ b.dueDate = addMonths(b.dueDate, step); b.paid = false; return; }
     if(!b.dueDate) return; // nothing to carry over without a date
+    // Every-3/6-months and yearly bills aren't due every month: one whose next
+    // occurrence is still in a later month isn't part of the month being closed,
+    // so it stays put instead of being carried over.
+    if(step > 1 && monthIndex(b.dueDate) > todayMid().getFullYear() * 12 + todayMid().getMonth()) return;
     // Unpaid: every unpaid recurring bill leaves its current occurrence behind
     // and rolls on, whether or not the due date has passed yet. If it's months
     // overdue, keep going — one copy per missed occurrence — until the bill
@@ -2378,15 +2396,15 @@ function startNextMonth(){
   DATA.bills = DATA.bills.concat(carried);
   DATA.income = DATA.income.filter(function(i){
     if(!i.received) return true;
-    if(i.recurrence === 'monthly'){ i.expectedDate = addMonths(i.expectedDate, 1); i.received = false; return true; }
-    if(i.recurrence === 'quarterly'){ i.expectedDate = addMonths(i.expectedDate, 3); i.received = false; return true; }
+    var step = recurrenceStep(i.recurrence);
+    if(step){ i.expectedDate = addMonths(i.expectedDate, step); i.received = false; return true; }
     return false;
   });
   save();
 }
 
 document.getElementById('btnReset').addEventListener('click', function(){
-  if(!confirm('Start next month: paid monthly bills roll their due date forward one month, paid quarterly bills roll forward three months, and both unmark as paid. Unpaid recurring bills roll forward too: the unpaid one stays visible as a "previous month" item at its current due date, and the recurring bill moves to the new month\'s date as a separate item. One-time bills are left as-is. Received income is cleared out; income still pending is left as-is. Everything currently marked paid or received is recorded to your payment history.')) return;
+  if(!confirm('Start next month: paid monthly bills roll their due date forward one month, paid bills that repeat every 3 months, 6 months or yearly roll forward by that much, and all unmark as paid. Unpaid recurring bills that are due this month (or earlier) roll forward too: the unpaid one stays visible as a "previous month" item at its current due date, and the recurring bill moves to the new month\'s date as a separate item. One-time bills are left as-is. Received income is cleared out; income still pending is left as-is. Everything currently marked paid or received is recorded to your payment history.')) return;
   startNextMonth();
 });
 
