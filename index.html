@@ -764,6 +764,88 @@ function endingRisk(list){
   return any ? total : null;
 }
 
+/* ---- Payments against a debt ----
+   A payment comes off the card's balance, and off whichever promo it was made
+   toward (by default the one ending soonest). Anything beyond that promo goes
+   to the part of the card with no promo, then to the other promos, soonest
+   deadline first. A promo paid down to nothing is removed — it's done. */
+function round2(n){ return Math.round(num(n) * 100) / 100; }
+
+function debtForBill(bill){
+  if(!bill || !bill.linkedDebtId) return null;
+  var d = DATA.debts.find(function(x){ return x.id === bill.linkedDebtId; });
+  return (d && d.trackedInPriority !== false) ? d : null;
+}
+
+function debtPlainBalance(d){
+  return Math.max(num(d.balance) - promosAmount(d.promos || []), 0);
+}
+
+function applyToOptionsHtml(d, selectId){
+  var promos = d.promos || [];
+  if(!promos.length) return '';
+  var first = endingPromos(d)[0];
+  var defaultId = first ? first.id : 'rest';
+  var remainder = debtPlainBalance(d);
+  var opts = promos.map(function(p, i){
+    var label = (p.name || ('Promo ' + (i + 1))) + ' — ' + fmt(p.amount) + (p.promoDeadline ? ' · ends ' + fmtDate(p.promoDeadline) : '');
+    return '<option value="'+p.id+'" '+(p.id === defaultId ? 'selected' : '')+'>'+escapeHtml(label)+'</option>';
+  });
+  if(remainder > 0.004){
+    opts.push('<option value="rest" '+(defaultId === 'rest' ? 'selected' : '')+'>The rest of the card (no promo) — '+fmt(remainder)+'</option>');
+  }
+  return '<div class="form-row"><label>APPLY THIS PAYMENT TO</label><select id="'+selectId+'">'+opts.join('')+'</select></div>';
+}
+
+function applyDebtPayment(d, amount, targetId){
+  var pay = Math.min(Math.max(round2(amount), 0), num(d.balance));
+  if(pay <= 0) return 0;
+  var promos = d.promos || [];
+  var remainder = debtPlainBalance(d);
+  var left = pay;
+  var cleared = {};
+  function takeFrom(p){
+    var t = Math.min(left, num(p.amount));
+    if(t <= 0) return;
+    p.amount = round2(num(p.amount) - t);
+    left = round2(left - t);
+    if(p.amount <= 0.004) cleared[p.id] = true;
+  }
+  function takeRemainder(){
+    var t = Math.min(left, remainder);
+    remainder = round2(remainder - t);
+    left = round2(left - t);
+  }
+  var target = (targetId && targetId !== 'rest') ? promos.find(function(p){ return p.id === targetId; }) : null;
+  if(target) takeFrom(target); else takeRemainder();
+  if(left > 0) takeRemainder();
+  if(left > 0){
+    promos.slice().sort(function(a, b){
+      var da = a.promoDeadline ? daysUntil(a.promoDeadline) : Infinity;
+      var db = b.promoDeadline ? daysUntil(b.promoDeadline) : Infinity;
+      return da - db;
+    }).forEach(function(p){ if(left > 0) takeFrom(p); });
+  }
+  d.promos = promos.filter(function(p){ return !cleared[p.id]; });
+  d.balance = round2(num(d.balance) - pay);
+  // The linked bill's balance is the debt's balance — keep them the same number.
+  DATA.bills.forEach(function(b){ if(b.linkedDebtId === d.id && !b.carriedOver) b.amountFull = d.balance; });
+  return pay;
+}
+
+function debtPaymentModalHtml(d){
+  return '<div class="form">' +
+    '<div class="section-title" style="margin-top:0;">RECORD A PAYMENT</div>' +
+    '<p class="hint">Take a payment off &ldquo;' + escapeHtml(d.name) + '&rdquo; (' + fmt(d.balance) + ' owed). The card balance and the promo you pick both go down. This doesn&rsquo;t change your bank balances or mark any bill paid.</p>' +
+    '<div class="form-row"><label>PAYMENT AMOUNT</label><input type="number" step="0.01" id="f-debtpay-amount" placeholder="0.00"></div>' +
+    applyToOptionsHtml(d, 'f-debtpay-apply') +
+    '<div class="form-actions" style="flex-direction:column;">' +
+      '<button class="btn" id="f-debtpay-save" type="button">Record payment</button>' +
+      '<button class="btn secondary" id="f-debtpay-cancel" type="button">Cancel</button>' +
+    '</div>' +
+  '</div>';
+}
+
 /* Deferred interest quietly accrues at the revert APR from the day the promo
    started, and all of it lands if the balance isn't cleared by the deadline.
    So the app works it out itself from the start date, the amount, and the
@@ -1219,6 +1301,7 @@ function bombRowHtml(d, globalIdx, groupIdx, groupLen){
     (costText ? '<div class="debt-signals">' + costText + '</div>' : '') +
     (clearText ? '<div class="debt-signals">' + clearText + '</div>' : '') +
     '<div class="item-actions">' +
+      '<button data-act="pay-debt" data-id="'+d.id+'" type="button">record payment</button>' +
       '<button data-act="edit-debt" data-id="'+d.id+'" type="button">edit</button>' +
       '<button data-act="del-debt" data-id="'+d.id+'" type="button">delete</button>' +
     '</div>' +
@@ -1239,6 +1322,7 @@ function rateRowHtml(d, globalIdx, groupIdx, groupLen){
     '</div>' +
     '<div class="debt-signals">' + aprText + '</div>' +
     '<div class="item-actions">' +
+      '<button data-act="pay-debt" data-id="'+d.id+'" type="button">record payment</button>' +
       '<button data-act="edit-debt" data-id="'+d.id+'" type="button">edit</button>' +
       '<button data-act="del-debt" data-id="'+d.id+'" type="button">delete</button>' +
     '</div>' +
@@ -2132,6 +2216,23 @@ document.body.addEventListener('click', function(e){
   else if(act === 'del-income'){ if(confirm('Delete this income entry?')){ DATA.income = DATA.income.filter(function(i){return i.id!==id;}); save(); } }
 
   else if(act === 'edit-debt'){ openDebtForm(DATA.debts.find(function(d){return d.id===id;})); }
+  else if(act === 'pay-debt'){
+    var payDebt = DATA.debts.find(function(d){return d.id===id;});
+    if(payDebt){
+      document.getElementById('modalCard').innerHTML = debtPaymentModalHtml(payDebt);
+      document.getElementById('modalOverlay').classList.add('open');
+      document.getElementById('f-debtpay-save').addEventListener('click', function(){
+        var amount = num(document.getElementById('f-debtpay-amount').value);
+        var sel = document.getElementById('f-debtpay-apply');
+        if(amount <= 0) return;
+        applyDebtPayment(payDebt, amount, sel ? sel.value : null);
+        closeModal();
+        save();
+      });
+      document.getElementById('f-debtpay-cancel').addEventListener('click', function(){ closeModal(); });
+      bindEnterToSave(document.getElementById('modalCard'), 'f-debtpay-save', null, true);
+    }
+  }
   else if(act === 'del-debt'){
     if(confirm('Delete this debt?')){
       DATA.debts = DATA.debts.filter(function(d){return d.id!==id;});
@@ -2159,6 +2260,7 @@ document.body.addEventListener('change', function(e){
     if(!bill) return;
     if(!e.target.checked){
       bill.paid = false;
+      delete bill.paidAmount;
       save();
       return;
     }
@@ -2171,6 +2273,7 @@ document.body.addEventListener('change', function(e){
         var acct = DATA.accounts.find(function(a){ return a.id === document.getElementById('f-paybill-account').value; });
         var paidAmount = num(document.getElementById('f-paybill-amount').value);
         if(acct) acct.balance = num(acct.balance) - paidAmount;
+        applyBillPaymentToDebt(bill);
         bill.paid = true;
         settleLaggingRecurring(bill);
         pendingPaidCheckbox = null;
@@ -2180,6 +2283,7 @@ document.body.addEventListener('change', function(e){
       });
     }
     document.getElementById('f-paybill-skip').addEventListener('click', function(){
+      applyBillPaymentToDebt(bill);
       bill.paid = true;
       settleLaggingRecurring(bill);
       pendingPaidCheckbox = null;
@@ -2307,19 +2411,38 @@ document.getElementById('btnAppData').addEventListener('click', function(){
   document.getElementById('f-appdata-cancel').addEventListener('click', closeModal);
 });
 
+/* If the bill being marked paid is tracked as debt, the payment shown in the
+   popup comes off the debt (and the promo picked there). The amount is kept on
+   the bill so the payment history records what was paid, not what's left. */
+function applyBillPaymentToDebt(bill){
+  var d = debtForBill(bill);
+  if(!d) return;
+  var amtEl = document.getElementById('f-paybill-amount');
+  var amount = amtEl ? num(amtEl.value) : 0;
+  if(amount <= 0) return;
+  var sel = document.getElementById('f-paybill-apply');
+  var applied = applyDebtPayment(d, amount, sel ? sel.value : null);
+  if(applied > 0) bill.paidAmount = amount;
+}
+
 function payBillModalHtml(bill){
   var amount = billAmount(bill);
   var hasAccounts = DATA.accounts.length > 0;
+  var debt = debtForBill(bill);
   var bankOptionsHtml = DATA.accounts.map(function(a){
     return '<option value="'+a.id+'" '+(bill.bankAccountId===a.id?'selected':'')+'>'+escapeHtml(a.name)+'</option>';
   }).join('');
   return '<div class="form">' +
     '<div class="section-title" style="margin-top:0;">MARK AS PAID</div>' +
-    '<p class="hint">Deduct a payment for &ldquo;' + escapeHtml(bill.name) + '&rdquo; from Cash on Hand?</p>' +
+    '<p class="hint">Deduct a payment for &ldquo;' + escapeHtml(bill.name) + '&rdquo; from Cash on Hand?' +
+      (debt ? ' This bill is tracked as debt, so the payment also comes off its balance whichever button you pick.' : '') + '</p>' +
+    ((hasAccounts || debt)
+      ? '<div class="form-row"><label>PAYMENT AMOUNT</label><input type="number" step="0.01" id="f-paybill-amount" value="'+amount+'" placeholder="0.00"></div>'
+      : '') +
     (hasAccounts
-      ? '<div class="form-row"><label>PAYMENT AMOUNT</label><input type="number" step="0.01" id="f-paybill-amount" value="'+amount+'" placeholder="0.00"></div>' +
-        '<div class="form-row"><label>BANK / ACCOUNT</label><select id="f-paybill-account">'+bankOptionsHtml+'</select></div>'
+      ? '<div class="form-row"><label>BANK / ACCOUNT</label><select id="f-paybill-account">'+bankOptionsHtml+'</select></div>'
       : '<p class="hint">Add an account on the Runway screen to deduct payments.</p>') +
+    (debt ? applyToOptionsHtml(debt, 'f-paybill-apply') : '') +
     '<div class="form-actions" style="flex-direction:column;">' +
       (hasAccounts ? '<button class="btn" id="f-paybill-deduct" type="button">Deduct &amp; mark paid</button>' : '') +
       '<button class="btn secondary" id="f-paybill-skip" type="button">Just mark paid</button>' +
@@ -2369,7 +2492,7 @@ function recordMonthlyPayments(){
   var entries = paidBills.map(function(b){
     var acct = b.bankAccountId ? DATA.accounts.find(function(a){ return a.id === b.bankAccountId; }) : null;
     return {
-      billId: b.id, name: b.name, type: b.type, amountPaid: billAmount(b), payMode: b.payMode,
+      billId: b.id, name: b.name, type: b.type, amountPaid: (b.paidAmount != null ? num(b.paidAmount) : billAmount(b)), payMode: b.payMode,
       dueDate: b.dueDate, recurrence: b.recurrence || 'monthly', bank: acct ? acct.name : '', autopay: !!b.autopay
     };
   });
@@ -2410,6 +2533,8 @@ function settleLaggingRecurring(b){
   if(monthIndex(b.dueDate) >= thisMonth) return false;
   var settled = carriedOverCopy(b);
   settled.paid = true;
+  if(b.paidAmount != null) settled.paidAmount = b.paidAmount;
+  delete b.paidAmount;
   var added = [settled];
   b.dueDate = addMonths(b.dueDate, step);
   var guard = 0;
@@ -2431,7 +2556,7 @@ function startNextMonth(){
   DATA.bills.forEach(function(b){
     var step = recurrenceStep(b.recurrence);
     if(!step) return;
-    if(b.paid){ b.dueDate = addMonths(b.dueDate, step); b.paid = false; return; }
+    if(b.paid){ b.dueDate = addMonths(b.dueDate, step); b.paid = false; delete b.paidAmount; return; }
     if(!b.dueDate) return; // nothing to carry over without a date
     // Every-3/6-months and yearly bills aren't due every month: one whose next
     // occurrence is still in a later month isn't part of the month being closed,
