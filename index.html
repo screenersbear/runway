@@ -550,7 +550,7 @@ var STORAGE_KEY = 'runway_v1';
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 
 function defaultData(){
-  return { accounts:[], creditCards:[], bills:[], income:[], debts:[], floatFloor:0, billWindowDays:30, priorityManualOverride:false, paymentHistory:[], lastWeeklyPopupWeek:null };
+  return { accounts:[], creditCards:[], bills:[], income:[], debts:[], floatFloor:0, billWindowDays:30, priorityManualOverride:false, paymentHistory:[], lastWeeklyPopupWeek:null, debtCatchUpDone:false };
 }
 
 function normalizeDebt(d){
@@ -781,7 +781,7 @@ function debtPlainBalance(d){
   return Math.max(num(d.balance) - promosAmount(d.promos || []), 0);
 }
 
-function applyToOptionsHtml(d, selectId){
+function applyToOptionsHtml(d, selectId, label){
   var promos = d.promos || [];
   if(!promos.length) return '';
   var first = endingPromos(d)[0];
@@ -794,7 +794,7 @@ function applyToOptionsHtml(d, selectId){
   if(remainder > 0.004){
     opts.push('<option value="rest" '+(defaultId === 'rest' ? 'selected' : '')+'>The rest of the card (no promo) — '+fmt(remainder)+'</option>');
   }
-  return '<div class="form-row"><label>APPLY THIS PAYMENT TO</label><select id="'+selectId+'">'+opts.join('')+'</select></div>';
+  return '<div class="form-row"><label>'+(label || 'APPLY THIS PAYMENT TO')+'</label><select id="'+selectId+'">'+opts.join('')+'</select></div>';
 }
 
 function applyDebtPayment(d, amount, targetId){
@@ -2493,7 +2493,8 @@ function recordMonthlyPayments(){
     var acct = b.bankAccountId ? DATA.accounts.find(function(a){ return a.id === b.bankAccountId; }) : null;
     return {
       billId: b.id, name: b.name, type: b.type, amountPaid: (b.paidAmount != null ? num(b.paidAmount) : billAmount(b)), payMode: b.payMode,
-      dueDate: b.dueDate, recurrence: b.recurrence || 'monthly', bank: acct ? acct.name : '', autopay: !!b.autopay
+      dueDate: b.dueDate, recurrence: b.recurrence || 'monthly', bank: acct ? acct.name : '', autopay: !!b.autopay,
+      debtApplied: b.paidAmount != null
     };
   });
   var incomeEntries = receivedIncome.map(function(i){
@@ -2627,6 +2628,115 @@ function maybeShowWeeklyBillsPopup(){
   document.getElementById('f-weeklypopup-close').addEventListener('click', closeModal);
 }
 
+/* ============ ONE-TIME DEBT CATCH-UP ============
+   Before debt payments were tracked, paying a card bill never lowered the
+   card's balance or promo. The first time the app opens after that was added,
+   this goes through every payment already logged against a bill tracked as
+   debt — closed months in the payment history, plus bills currently marked
+   paid — and offers to take them off. The log holds what each bill was set
+   to pay, not always what was actually paid, so the amounts are shown to be
+   corrected first. It runs once (debtCatchUpDone) and has an Undo. */
+function debtCatchUpRows(){
+  var rows = [];
+  (DATA.paymentHistory || []).forEach(function(rec){
+    (rec.entries || []).forEach(function(e){
+      if(e.debtApplied) return;
+      var bill = DATA.bills.find(function(b){ return b.id === e.billId; });
+      var d = debtForBill(bill);
+      if(!d || num(e.amountPaid) <= 0) return;
+      rows.push({ debtId:d.id, when:e.dueDate || rec.closedAt || '', label:'payment in your log', amount:num(e.amountPaid), billId:null });
+    });
+  });
+  DATA.bills.forEach(function(b){
+    if(!b.paid || b.paidAmount != null || b.carriedOver) return;
+    var d = debtForBill(b);
+    if(!d || billAmount(b) <= 0) return;
+    rows.push({ debtId:d.id, when:b.dueDate || '', label:'marked paid, still open', amount:billAmount(b), billId:b.id });
+  });
+  rows.sort(function(a, b){ return a.when < b.when ? -1 : (a.when > b.when ? 1 : 0); });
+  rows.forEach(function(r, i){ r.i = i; });
+  return rows;
+}
+
+function debtCatchUpModalHtml(rows){
+  var order = [], byDebt = {};
+  rows.forEach(function(r){
+    if(!byDebt[r.debtId]){ byDebt[r.debtId] = []; order.push(r.debtId); }
+    byDebt[r.debtId].push(r);
+  });
+  var html = '<div class="form">' +
+    '<div class="section-title" style="margin-top:0;">CATCH UP DEBT PAYMENTS</div>' +
+    '<p class="hint">One-time check. These payments are in your log for bills tracked as debt, but never came off the balances. The log holds what each bill was <em>set</em> to pay, not always what you paid &mdash; fix any amount, or put 0 for one that&rsquo;s already counted, then apply.</p>';
+  order.forEach(function(id){
+    var d = DATA.debts.find(function(x){ return x.id === id; });
+    html += '<div style="font-weight:bold; margin-top:12px;">' + escapeHtml(d.name) + ' &mdash; ' + fmt(d.balance) + ' owed</div>';
+    byDebt[id].forEach(function(r){
+      html += '<div class="form-row"><label>' + (r.when ? fmtDate(r.when) : 'Earlier') + ' &middot; ' + r.label + '</label>' +
+        '<input type="number" step="0.01" class="f-catchup-amt" data-i="'+r.i+'" value="'+r.amount+'">' +
+        (r.amount >= num(d.balance) - 0.005 ? '<p class="hint" style="color:var(--danger); padding-top:2px;">That&rsquo;s the whole balance &mdash; change it if you only paid part.</p>' : '') +
+        '</div>';
+    });
+    html += applyToOptionsHtml(d, 'f-catchup-apply-' + id, 'APPLY THESE TO');
+  });
+  html += '<div class="form-actions" style="flex-direction:column;">' +
+      '<button class="btn" id="f-catchup-apply" type="button">Apply to my debts</button>' +
+      '<button class="btn secondary" id="f-catchup-skip" type="button">Skip &mdash; don&rsquo;t ask again</button>' +
+    '</div></div>';
+  return html;
+}
+
+function maybeShowDebtCatchUp(){
+  if(DATA.debtCatchUpDone) return false;
+  var rows = debtCatchUpRows();
+  if(!rows.length){ DATA.debtCatchUpDone = true; persist(); return false; }
+  document.getElementById('modalCard').innerHTML = debtCatchUpModalHtml(rows);
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('f-catchup-skip').addEventListener('click', function(){
+    DATA.debtCatchUpDone = true;
+    persist();
+    closeModal();
+  });
+  document.getElementById('f-catchup-apply').addEventListener('click', function(){
+    var before = JSON.stringify(DATA);
+    document.querySelectorAll('.f-catchup-amt').forEach(function(inp){
+      rows[Number(inp.dataset.i)].amount = num(inp.value);
+    });
+    var debtIds = [], count = 0, total = 0;
+    rows.forEach(function(r){ if(r.amount > 0 && debtIds.indexOf(r.debtId) < 0) debtIds.push(r.debtId); });
+    debtIds.forEach(function(id){
+      var d = DATA.debts.find(function(x){ return x.id === id; });
+      var sel = document.getElementById('f-catchup-apply-' + id);
+      var target = sel ? sel.value : null;
+      rows.filter(function(r){ return r.debtId === id && r.amount > 0; }).forEach(function(r){
+        var applied = applyDebtPayment(d, r.amount, target);
+        if(applied > 0){
+          count++; total += applied;
+          var bill = r.billId ? DATA.bills.find(function(b){ return b.id === r.billId; }) : null;
+          if(bill) bill.paidAmount = r.amount;
+        }
+      });
+    });
+    DATA.debtCatchUpDone = true;
+    save();
+    document.getElementById('modalCard').innerHTML = '<div class="form">' +
+      '<div class="section-title" style="margin-top:0;">DONE</div>' +
+      '<p class="hint">' + (count ? count + ' payment' + (count === 1 ? '' : 's') + ' (' + fmt(total) + ') taken off your debts. Check the Priority tab.' : 'Nothing to apply &mdash; no changes made.') + '</p>' +
+      '<div class="form-actions" style="flex-direction:column;">' +
+        '<button class="btn" id="f-catchup-ok" type="button">Looks right</button>' +
+        (count ? '<button class="btn secondary" id="f-catchup-undo" type="button">Undo</button>' : '') +
+      '</div></div>';
+    document.getElementById('f-catchup-ok').addEventListener('click', closeModal);
+    var undo = document.getElementById('f-catchup-undo');
+    if(undo) undo.addEventListener('click', function(){
+      DATA = JSON.parse(before);
+      DATA.debtCatchUpDone = true;
+      closeModal();
+      save();
+    });
+  });
+  return true;
+}
+
 /* ============ SERVICE WORKER (optional, offline caching) ============ */
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
@@ -2637,7 +2747,7 @@ if('serviceWorker' in navigator){
 /* ============ INIT ============ */
 renderAll();
 fitHeaderTitle();
-maybeShowWeeklyBillsPopup();
+if(!maybeShowDebtCatchUp()) maybeShowWeeklyBillsPopup();
 
 })();
 </script>
