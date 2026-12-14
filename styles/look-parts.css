@@ -144,7 +144,7 @@ body.moving { overflow: hidden; }
   padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px); }
 .move-card { max-width: 520px; margin: 0 auto; background: #fff; border: 1px solid #E3DED3; border-radius: 14px; padding: 20px; }
 .move-card p { margin: 0 0 14px; line-height: 1.45; }
-.move-link { color: var(--ink); font-weight: 700; word-break: break-all; }
+.move-link { color: var(--ink); font-weight: 700; white-space: nowrap; }
 .move-steps { margin: 0; padding-left: 22px; }
 .move-steps li { margin: 0 0 18px; line-height: 1.45; }
 .move-steps .btn { display: block; width: 100%; margin-top: 10px; min-height: 44px; }
