@@ -16,13 +16,13 @@ export async function until(fn, ms = 15000) {
 }
 
 /* The app's files from this folder, wherever the page says it is (the old address serves them
-   under /runway/). `newHome` stands in for the app's own address in move-rules.js. */
+   under /runway/). `newHome` stands in for the app's own address in move-rules.js (none given: no new address). */
 class Disk extends ResourceLoader {
   constructor(newHome) { super(); this.newHome = newHome; }
   fetch(url) {
     const file = new URL(url).pathname.replace(/^\/runway\//, '/');
     let body = fs.readFileSync(path.join(ROOT, file));
-    if (this.newHome != null && file === '/lib/move-rules.js') body = Buffer.from(String(body).replace("var NEW_HOME = '';", `var NEW_HOME = '${this.newHome}';`));
+    if (file === '/lib/move-rules.js') body = Buffer.from(String(body).replace(/var NEW_HOME = '[^']*';/, `var NEW_HOME = '${this.newHome || ''}';`));
     return Promise.resolve(body);
   }
 }

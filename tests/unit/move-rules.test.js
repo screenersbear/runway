@@ -73,7 +73,9 @@ test('originOf: the address part of a link, or nothing', () => {
   assert.equal(M.originOf('nope'), '');
 });
 
-test('the new address is empty until it exists', () => {
-  assert.equal(typeof M.NEW_HOME, 'string');
+test('the new address is the organization site of the app', () => {
+  assert.equal(M.NEW_HOME, 'https://letthekingsee.github.io/');
   assert.equal(M.OLD_ORIGIN, OLD);
+  assert.equal(M.movesFrom(OLD, M.NEW_HOME), true, 'the old address moves');
+  assert.equal(M.movesFrom('https://letthekingsee.github.io', M.NEW_HOME), false, 'the new address stays');
 });
