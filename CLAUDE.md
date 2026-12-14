@@ -36,6 +36,14 @@ account"), so cash on hand stays right. It uses its own
 pasted key first, then the key Rounds or the notebooks already keep on this site, so usually nothing needs pasting.
 `sw.js` never caches GitHub answers.
 
+Entries arrive only while the app is open (and the moment it opens); nothing is pushed to a closed app.
+When a device not seen before appears in `keys.json`, the Income line says so until he opens the Crew logging sheet,
+where he can remove any device that isn't his.
+
+Known limit: every app on screenersbear.github.io shares one browser origin, so a script from any of those repos
+could read this app's storage and use the device key there. A separate address for this app would close that; it is
+his decision (asked 2026-12-14).
+
 Never write an amount, a client name, an invoice detail or a key into this repo: it is public.
 
 ## Checks from a cloud session (Linux)

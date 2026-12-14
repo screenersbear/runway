@@ -97,7 +97,8 @@ const click = (d, sel) => d.querySelector(sel).dispatchEvent(new d.defaultView.M
 
 test('crew logging: off, a pasted key, entries landing, used once, nothing about money sent', { timeout: 120000 }, async () => {
   const gh = fakeGitHub();
-  const phone = await open(gh);
+  const phoneDb = new IDBFactory();
+  const phone = await open(gh, { idb: phoneDb });
   const { w, d } = phone;
   await until(() => d.querySelector('#crewStatus.off'));
   assert.match(d.querySelector('#crewStatus').textContent, /off on this device/);
@@ -142,16 +143,18 @@ test('crew logging: off, a pasted key, entries landing, used once, nothing about
   assert.equal(data(w).accounts[0].balance, 2400, 'nothing goes into an account by itself');
 
   // The payment asks which account it went into, as when he ticks one by hand.
-  await until(() => d.querySelector('#income-pending [data-act="crew-to-account"]'));
-  assert.match(d.querySelector('#income-pending').textContent, /Which account is it in\?/);
-  click(d, '#income-pending [data-act="crew-to-account"]');
+  await until(() => d.querySelector('#income-came-in [data-act="crew-to-account"]'));
+  assert.match(d.querySelector('#income-came-in').textContent, /CAME IN, PICK THE ACCOUNT \(1\)/);
+  assert.match(d.querySelector('#income-came-in').textContent, /Which account did it go into\?/);
+  assert.equal(d.querySelector('#income-pending [data-act="crew-to-account"]'), null, 'not listed as pending');
+  click(d, '#income-came-in [data-act="crew-to-account"]');
   await until(() => d.querySelector('#f-crewacct-add'));
   assert.equal(d.querySelector('#f-crewacct-amount').value, '1234.56');
   click(d, '#f-crewacct-add');
   await until(() => !data(w).income.find((i) => i.agentRef === '9001').agentToAccount);
   assert.equal(data(w).accounts[0].balance, 3634.56, 'added to Checking');
   assert.match(d.querySelector('#income-received').textContent, /Sample Client, Example Studio/);
-  assert.equal(d.querySelector('#income-pending [data-act="crew-to-account"]'), null);
+  assert.equal(d.querySelector('#income-came-in').textContent, '', 'answered: the heading goes');
 
   click(d, '#tabbar .tab[data-screen="income"]');
   click(d, '#tabbar .tab[data-screen="bills"]');
@@ -172,8 +175,8 @@ test('crew logging: off, a pasted key, entries landing, used once, nothing about
   assert.equal(back.length, 1, 'a backup from before: the entries come back once');
   assert.equal(back[0].received, true);
 
-  const sent = gh.writes.map((x) => x.text).join('\n');
-  assert.doesNotMatch(sent, /1234|1,234|3634|Sample Client|2400|Studio rent|Booking deposit|Checking/);
+  const sent = () => gh.writes.map((x) => x.text).join('\n');
+  assert.doesNotMatch(sent(), /1234|1,234|3634|Sample Client|2400|Studio rent|Booking deposit|Checking/);
   assert.equal(gh.writes.filter((x) => x.name === 'runway/inbox.json').length, 0, 'a device never writes the inbox');
   assert.deepEqual(phone.errors, []);
   phone.close();
@@ -190,6 +193,19 @@ test('crew logging: off, a pasted key, entries landing, used once, nothing about
   assert.equal(JSON.parse(gh.files['runway/keys.json'].text).keys.length, 2);
   assert.deepEqual(mac.errors, []);
   mac.close();
+
+  // Back on the phone, the new device is pointed out until he looks, and he can take one off the list.
+  const again = await open(gh, { idb: phoneDb });
+  await until(() => /A new device can open the crew's entries: browser\. Check it's yours\./.test(again.d.querySelector('#crewStatus').textContent));
+  click(again.d, '#crewStatus [data-crew-setup]');
+  await until(() => again.d.querySelector('[data-remove-device]'));
+  assert.match(again.d.querySelector('.crew-devices').textContent, /\(new\)/);
+  await until(() => !/A new device/.test(again.d.querySelector('#crewStatus').textContent));
+  click(again.d, '[data-remove-device]');
+  await until(() => JSON.parse(gh.files['runway/keys.json'].text).keys.length === 1);
+  assert.doesNotMatch(sent(), /1234|Sample Client|2400/);
+  assert.deepEqual(again.errors, []);
+  again.close();
 });
 
 test('a key GitHub turns down shows what to do, in plain words', { timeout: 60000 }, async () => {

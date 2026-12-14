@@ -115,10 +115,20 @@ test('withDeviceKey: adds this device, replaces its old key, and leaves the list
 
 test('devicesIn: every device in the list, for him to check, with this one marked', () => {
   const text = JSON.stringify({ keys: [{ id: 'd1', name: 'iPhone', added: '2026-12-14', seen: '2026-12-14' }, { id: 'd2', name: '', added: '2026-12-15' }, null] });
-  assert.deepEqual(E.devicesIn(text, 'd2'), [
-    { name: 'iPhone', added: '2026-12-14', seen: '2026-12-14', mine: false },
-    { name: 'a device', added: '2026-12-15', seen: '', mine: true }]);
+  const list = E.devicesIn(text, 'd2');
+  assert.deepEqual(list, [
+    { id: 'd1', name: 'iPhone', added: '2026-12-14', seen: '2026-12-14', mine: false },
+    { id: 'd2', name: 'a device', added: '2026-12-15', seen: '', mine: true }]);
   assert.deepEqual(E.devicesIn('broken', 'd1'), []);
+  assert.deepEqual(E.newDevices(list, null), [], 'the first look: nothing is new');
+  assert.deepEqual(E.newDevices(list, ['d2']).map((x) => x.id), ['d1']);
+  assert.deepEqual(E.newDevices(list, ['d1']), [], 'this device is never new to itself');
+});
+
+test('withoutDevice: takes one device off the list, or says nothing changed', () => {
+  const text = JSON.stringify({ keys: [{ id: 'd1' }, { id: 'd2' }] });
+  assert.deepEqual(JSON.parse(E.withoutDevice(text, 'd1')).keys, [{ id: 'd2' }]);
+  assert.equal(E.withoutDevice(text, 'nope'), null);
 });
 
 test('a deposit then the balance: part paid first, then the rest marks the invoice received', () => {

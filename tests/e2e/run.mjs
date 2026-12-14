@@ -118,9 +118,9 @@ try {
 
   gh.add({ id: 'e2', at: '2026-12-14T21:01:00Z', for: lockForAll(keys, { kind: 'payment', name: 'Sample Client, Example Studio', amount: 1234.56, date: '2026-12-15', ref: '9001', from: 'Rose' }) });
   gh.add({ id: 'e3', at: '2026-12-14T21:02:00Z', for: lockForAll(keys, { kind: 'invoice', name: 'Sample Client, Example Studio', amount: 1234.56, date: '2099-01-10', ref: '9001', from: 'Rose' }) });
-  await page.waitForSelector('#income-pending [data-act="crew-to-account"]', { timeout: 15000 });
+  await page.waitForSelector('#income-came-in [data-act="crew-to-account"]', { timeout: 15000 });
   await page.screenshot({ path: path.join(SHOTS, '4b-which-account.png') });
-  await page.click('#income-pending [data-act="crew-to-account"]');
+  await page.click('#income-came-in [data-act="crew-to-account"]');
   await page.waitForSelector('#f-crewacct-add');
   await page.screenshot({ path: path.join(SHOTS, '4c-account-sheet.png') });
   await page.click('#f-crewacct-add');
