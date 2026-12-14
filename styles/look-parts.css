@@ -41,9 +41,21 @@
 .badge.bomb { border-color: var(--red); color: var(--red-text); background: var(--red-pale); }
 .badge.reverts { border-color: var(--ink); background: var(--mango); }
 .badge.crew { border-color: var(--ink); background: var(--nestor); }
+.badge.check { border-color: var(--red); color: var(--red-text); background: var(--red-pale); }
+
+/* A payment the crew logged that isn't in an account balance yet */
+.crew-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding: 10px 12px; border: 1.5px dashed var(--ink); border-radius: 14px; background: var(--nestor); font-size: 14px; }
+.crew-account span { flex: 1 1 180px; }
+.crew-account .btn { min-height: 44px; }
+
+/* The devices that can open crew entries */
+.crew-devices { list-style: none; margin: 6px 0 14px; padding: 0; border: 1.5px solid var(--ink); border-radius: 14px; background: #fff; }
+.crew-devices li { padding: 10px 14px; font-size: 14px; line-height: 1.4; }
+.crew-devices li + li { border-top: 1px solid var(--rule); }
+.crew-devices .dim { color: var(--dim); font-size: 13px; }
 
 .segmented { display: inline-flex; gap: 4px; padding: 3px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; }
-.segmented button { min-height: 38px; padding: 0 14px; border: none; border-radius: 999px; background: none; font: 700 13px var(--ui); color: var(--ink); }
+.segmented button { min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: none; font: 700 13px var(--ui); color: var(--ink); }
 .segmented button.active { background: var(--screen); color: var(--glow); }
 
 /* ---------- buttons: one family. Tangerine to go ahead, paper with an ink edge for the rest ---------- */
@@ -95,7 +107,7 @@ input[type=date] { min-height: 48px; }
 .promo-row-body.collapsed { display: none; }
 .remove-row-btn { min-height: 44px; background: none; border: none; padding: 0; color: var(--red-text); text-decoration: underline; text-underline-offset: 3px; font: 700 13px var(--ui); }
 .debt-rank { display: flex; flex-direction: column; gap: 4px; }
-.debt-rank button { width: 44px; height: 36px; padding: 0; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: 13px; }
+.debt-rank button { width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: 13px; }
 .debt-rank button:active { background: var(--screen); color: var(--glow); }
 .debt-signals { font-size: 13.5px; line-height: 1.45; margin-top: 6px; color: var(--dim); }
 .debt-signals.urgent { color: var(--red-text); font-weight: 800; }

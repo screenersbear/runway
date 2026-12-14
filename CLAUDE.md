@@ -21,13 +21,18 @@ Dubsado, with `runway_log.py` from the studio's steps/tools. It goes through his
 `screenersbear/rounds-data`, folder `runway/`:
 
 - `keys.json`: the public key of each of his devices (RSA-OAEP, SHA-256, 3072 bits). A device makes its own pair
-  in the browser; the private key can't be taken out of it. A device adds its own key once and writes nothing else.
+  in the browser; the private key can't be taken out of it. A device adds its own key once, then writes only the
+  day it was last used (`seen`, at most once a week) so the crew's script can skip devices gone for good. Anyone who
+  can add to the repo could add a key of their own: the Crew logging sheet lists every device so he can check.
 - `inbox.json`: `{version: 1, entries: [{id, at, for: {deviceId: [base64 blocks]}}]}`. Each entry is locked
-  separately for every device. The crew can add entries but can't read them back. Nothing in either file is an
-  amount, a name or a date of his money.
+  separately for every device listed then. The crew's script keeps no copy of what it locked, and nothing in either
+  file is an amount, a name or a date of his money.
 
 The app checks the inbox every 5 seconds while it is open (a "not modified" answer costs nothing), opens new entries,
-adds them to Income and remembers their ids so a copy or a restored backup never adds them twice. It uses its own
+adds them to Income and remembers their ids so a copy or a restored backup never adds them twice.
+An entry with an invoice number (`ref`) only ever matches a row with that number. A payment smaller than what's owed
+marks part paid and leaves the rest open. A payment the crew logs asks which account it went into ("Add to an
+account"), so cash on hand stays right. It uses its own
 pasted key first, then the key Rounds or the notebooks already keep on this site, so usually nothing needs pasting.
 `sw.js` never caches GitHub answers.
 

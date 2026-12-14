@@ -28,7 +28,8 @@ class Disk extends ResourceLoader {
 function fakeGitHub(token = 'fake1') {
   const files = {}, writes = [];
   let version = 0;
-  const reply = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => body });
+  const reply = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (k) => headers[k.toLowerCase()] ?? null },
+    json: async () => body, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
   const fetch = async (url, opts = {}) => {
     const m = /\/repos\/screenersbear\/rounds-data\/contents\/(.+)$/.exec(new URL(url).pathname);
     if (!m || opts.headers.Authorization !== `Bearer ${token}`) return reply(401, {});
@@ -44,6 +45,7 @@ function fakeGitHub(token = 'fake1') {
     const f = files[name];
     if (!f) return reply(404, {});
     if (opts.headers['If-None-Match'] === `"${f.sha}"`) return reply(304, null);
+    if (opts.headers.Accept === 'application/vnd.github.raw+json') return reply(200, f.text, { etag: `"${f.sha}"` });
     return reply(200, { sha: f.sha, encoding: 'base64', content: Buffer.from(f.text).toString('base64') }, { etag: `"${f.sha}"` });
   };
   const add = (entry) => {
@@ -102,13 +104,19 @@ test('crew logging: off, a pasted key, entries landing, used once, nothing about
 
   click(d, '#btnCrew');
   await until(() => d.querySelector('#f-crew-token'));
-  assert.match(d.querySelector('#modalCard').textContent, /only your own devices can open it/);
+  assert.match(d.querySelector('#modalCard').textContent, /only they can open it/);
   d.querySelector('#f-crew-token').value = 'fake1';
   click(d, '#f-crew-save');
   await until(() => d.querySelector('#crewStatus.on'));
   const keyWrites = gh.writes.filter((x) => x.name === 'runway/keys.json');
   assert.equal(keyWrites.length, 1, 'the public key goes up once');
   assert.equal(JSON.parse(keyWrites[0].text).keys[0].jwk.alg, 'RSA-OAEP-256');
+  assert.match(JSON.parse(keyWrites[0].text).keys[0].seen, /^\d{4}-\d{2}-\d{2}$/, 'with the day it was last used');
+  click(d, '#btnCrew');
+  await until(() => /DEVICES THAT CAN OPEN ENTRIES/.test(d.querySelector('#modalCard').textContent));
+  assert.match(d.querySelector('.crew-devices').textContent, /\(this one\)/, 'he can check which devices are listed');
+  w.RunwayApp.closeModal();
+  const early = data(w); // a backup from before the crew's entries
 
   const keys = gh.files['runway/keys.json'].text;
   gh.add({ id: 'e1', at: '2026-12-14T21:00:00Z', for: lockForAll(keys, { kind: 'invoice', name: 'Sample Client, Example Studio', amount: 1234.56, date: '2099-01-10', ref: '9001', from: 'Rose' }) });
@@ -131,24 +139,41 @@ test('crew logging: off, a pasted key, entries landing, used once, nothing about
   assert.equal(mine.length, 1, 'the second copy of the invoice adds nothing');
   assert.equal(mine[0].received, true, 'the payment marks it received');
   assert.equal(mine[0].receivedDate, '2026-12-15');
-  assert.match(d.querySelector('#income-received').textContent, /Received/);
+  assert.equal(data(w).accounts[0].balance, 2400, 'nothing goes into an account by itself');
+
+  // The payment asks which account it went into, as when he ticks one by hand.
+  await until(() => d.querySelector('#income-pending [data-act="crew-to-account"]'));
+  assert.match(d.querySelector('#income-pending').textContent, /Which account is it in\?/);
+  click(d, '#income-pending [data-act="crew-to-account"]');
+  await until(() => d.querySelector('#f-crewacct-add'));
+  assert.equal(d.querySelector('#f-crewacct-amount').value, '1234.56');
+  click(d, '#f-crewacct-add');
+  await until(() => !data(w).income.find((i) => i.agentRef === '9001').agentToAccount);
+  assert.equal(data(w).accounts[0].balance, 3634.56, 'added to Checking');
+  assert.match(d.querySelector('#income-received').textContent, /Sample Client, Example Studio/);
+  assert.equal(d.querySelector('#income-pending [data-act="crew-to-account"]'), null);
 
   click(d, '#tabbar .tab[data-screen="income"]');
   click(d, '#tabbar .tab[data-screen="bills"]');
   assert.equal(data(w).agentNew.length, 0, 'leaving Income clears the new marks');
 
-  // A backup brought in can't bring the crew's entries in again.
-  const backup = data(w);
-  backup.agentSeen = []; backup.agentApplied = [];
-  w.FileReader = class { readAsText() { this.result = JSON.stringify(backup); this.onload(); } };
+  // A backup brought in can't bring the crew's entries in again, and one from before they came gets them back.
   const input = d.querySelector('#importFile');
   Object.defineProperty(input, 'files', { value: [{}] });
-  input.dispatchEvent(new w.Event('change'));
-  await sleep(6500);
-  assert.equal(data(w).income.filter((i) => i.agentRef === '9001').length, 1);
+  const bringIn = async (backup) => {
+    w.FileReader = class { readAsText() { this.result = JSON.stringify(backup); this.onload(); } };
+    input.dispatchEvent(new w.Event('change'));
+    await sleep(6500);
+  };
+  await bringIn(data(w));
+  assert.equal(data(w).income.filter((i) => i.agentRef === '9001').length, 1, 'a backup from now adds nothing twice');
+  await bringIn(early);
+  const back = data(w).income.filter((i) => i.agentRef === '9001');
+  assert.equal(back.length, 1, 'a backup from before: the entries come back once');
+  assert.equal(back[0].received, true);
 
   const sent = gh.writes.map((x) => x.text).join('\n');
-  assert.doesNotMatch(sent, /1234|1,234|Sample Client|2400|Studio rent|Booking deposit/);
+  assert.doesNotMatch(sent, /1234|1,234|3634|Sample Client|2400|Studio rent|Booking deposit|Checking/);
   assert.equal(gh.writes.filter((x) => x.name === 'runway/inbox.json').length, 0, 'a device never writes the inbox');
   assert.deepEqual(phone.errors, []);
   phone.close();

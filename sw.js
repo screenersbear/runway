@@ -1,4 +1,4 @@
-var CACHE = 'runway-v3';
+var CACHE = 'runway-v4';
 var ASSETS = ['./', './index.html', './manifest.json', './icon.png', './styles/look.css', './styles/look-parts.css',
   './fonts/figtree-latin.woff2', './lib/agent-entries.js', './lib/agent-crypto.js', './lib/agent-sync.js', './lib/agent-view.js'];
 

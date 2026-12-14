@@ -87,7 +87,7 @@ main { flex: 1; position: relative; padding: 18px 16px 150px; }
     radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .3) 100%);
 }
 .cash-screen .label, .cash-screen .label.emphasis { color: var(--glow); }
-.cash-screen .info-dot { color: var(--soft); }
+.cash-screen .info-dot { color: var(--glow); }
 .cash-screen .value { color: var(--glow); text-shadow: 0 0 8px rgba(169, 216, 184, .35); padding-top: 4px; }
 .cash-screen .info-box { background: none; border-left-color: var(--soft); color: var(--glow); }
 
@@ -117,6 +117,9 @@ main { flex: 1; position: relative; padding: 18px 16px 150px; }
 .verdict.bad { background: var(--red-pale); border-color: var(--red); color: var(--red-text); font-weight: 700; }
 .warning { margin-top: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.45; background: var(--red-pale); border: 1.5px solid var(--red); border-radius: 14px; color: var(--red-text); }
 .info-toggle { cursor: pointer; }
+/* Big enough to tap without moving anything round it */
+.label.info-toggle { display: inline-flex; align-items: center; min-height: 44px; }
+.info-dot.info-toggle { display: inline-block; padding: 14px 12px; margin: -14px -12px -14px -9px; }
 .info-dot { font-size: 12px; color: var(--dim); margin-left: 3px; }
 .info-box { display: none; font-size: 14px; line-height: 1.45; color: var(--dim); padding: 6px 12px 10px; margin: 2px 0 6px; border-left: 3px solid var(--mango); }
 .info-box.open { display: block; }

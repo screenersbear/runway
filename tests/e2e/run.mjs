@@ -48,6 +48,9 @@ function fakeGitHub() {
     const f = files[name];
     if (!f) return route.fulfill({ status: 404, body: '{}' });
     if (req.headers()['if-none-match'] === `"${f.sha}"`) return route.fulfill({ status: 304, body: '' });
+    if (req.headers().accept === 'application/vnd.github.raw+json') {
+      return route.fulfill({ status: 200, contentType: 'text/plain', headers: { etag: `"${f.sha}"`, 'Access-Control-Expose-Headers': 'ETag' }, body: f.text });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { etag: `"${f.sha}"`, 'Access-Control-Expose-Headers': 'ETag' },
       body: JSON.stringify({ sha: f.sha, encoding: 'base64', content: Buffer.from(f.text).toString('base64') }) });
   };
@@ -115,8 +118,15 @@ try {
 
   gh.add({ id: 'e2', at: '2026-12-14T21:01:00Z', for: lockForAll(keys, { kind: 'payment', name: 'Sample Client, Example Studio', amount: 1234.56, date: '2026-12-15', ref: '9001', from: 'Rose' }) });
   gh.add({ id: 'e3', at: '2026-12-14T21:02:00Z', for: lockForAll(keys, { kind: 'invoice', name: 'Sample Client, Example Studio', amount: 1234.56, date: '2099-01-10', ref: '9001', from: 'Rose' }) });
+  await page.waitForSelector('#income-pending [data-act="crew-to-account"]', { timeout: 15000 });
+  await page.screenshot({ path: path.join(SHOTS, '4b-which-account.png') });
+  await page.click('#income-pending [data-act="crew-to-account"]');
+  await page.waitForSelector('#f-crewacct-add');
+  await page.screenshot({ path: path.join(SHOTS, '4c-account-sheet.png') });
+  await page.click('#f-crewacct-add');
   await page.waitForFunction(() => document.querySelectorAll('#income-received .item').length === 1, null, { timeout: 15000 });
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem('runway_v1')));
+  check(data.accounts[0].balance === 3634.56, 'the payment goes into the account he picks');
   check(data.income.filter((i) => i.agentRef === '9001').length === 1 && data.income.find((i) => i.agentRef === '9001').received, 'the payment marks invoice 9001 received, and its second copy adds nothing');
   check(data.agentApplied.length === 3, 'each entry is used once');
 
