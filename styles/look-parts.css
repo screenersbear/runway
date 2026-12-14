@@ -1,0 +1,132 @@
+/* The pieces of Let the King See in the JOB SYSTEM look (look.css has the frame): accounts, rows, badges, the one
+   family of pill buttons with a hard ink shadow, fields, debts, and the crew's line and note. */
+
+/* ---------- accounts ---------- */
+.acct-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 0 2px; }
+.acct-row.excluded { opacity: .6; }
+.acct-name { flex: 1; font-weight: 700; }
+.acct-tag { font-size: 12px; margin-left: 6px; color: var(--dim); }
+.acct-withdrawals { font-size: 14px; color: var(--dim); line-height: 1.4; padding-bottom: 2px; }
+.acct-withdrawals .over { color: var(--red-text); font-weight: 700; }
+.acct-withdrawals + .item-actions { margin-top: 6px; margin-bottom: 10px; }
+
+/* ---------- rows: white, rounded, a soft edge ---------- */
+.list { margin-top: 6px; }
+.item, .debt-row { margin: 10px 0; padding: 12px 14px; background: #fff; border: 1.5px solid var(--rule); border-radius: 14px; }
+.item.is-new { border-color: var(--tangerine); box-shadow: 0 2px 0 var(--tangerine); }
+.item-top, .debt-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; line-height: 1.35; }
+.item-name, .debt-name { font-weight: 700; flex: 1; min-width: 0; overflow-wrap: break-word; }
+.item-amt { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
+.item.overdue { border-color: var(--red); }
+.item.overdue .item-name, .item.overdue .item-amt { color: var(--red-text); }
+.item-sub { font-size: 13.5px; color: var(--dim); line-height: 1.6; margin-top: 4px; }
+.item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.item-actions button, .paid-check {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; margin: 0;
+  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; font: 700 14px var(--ui); color: var(--ink);
+}
+.item-actions button:active { background: var(--nestor); }
+.item-flag { margin-top: 8px; font-size: 13.5px; color: var(--red-text); line-height: 1.4; }
+.paid-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--screen); }
+.paid-label { color: var(--success); font-weight: 800; }
+.new-tag { display: inline-block; padding: 1px 8px; margin-right: 2px; border-radius: 999px; background: var(--tangerine); color: var(--ink); font: 800 11px/1.6 var(--ui); letter-spacing: .1em; vertical-align: 2px; }
+
+/* ---------- badges: small pills, the word always there ---------- */
+.badge { display: inline-block; font: 800 11px/1.5 var(--ui); letter-spacing: .08em; padding: 1px 8px; border: 1.5px solid var(--ink); border-radius: 999px; color: var(--ink); background: #fff; white-space: nowrap; }
+.badge.likely { background: var(--tangerine-pale); border-color: var(--tangerine); }
+.badge.hopeful { border-style: dashed; border-color: var(--dim); color: var(--dim); }
+.badge.received { background: var(--screen); border-color: var(--screen); color: var(--glow); }
+.badge.due-soon, .badge.urgent, .badge.paidfrom-none { border-color: var(--red); color: var(--red-text); background: var(--red-pale); }
+.badge.onetime, .badge.paidfrom { border-color: var(--rule); color: var(--dim); }
+.badge.bomb { border-color: var(--red); color: var(--red-text); background: var(--red-pale); }
+.badge.reverts { border-color: var(--ink); background: var(--mango); }
+.badge.crew { border-color: var(--ink); background: var(--nestor); }
+.badge.check { border-color: var(--red); color: var(--red-text); background: var(--red-pale); }
+
+/* A payment the crew logged that isn't in an account balance yet */
+.crew-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding: 10px 12px; border: 1.5px dashed var(--ink); border-radius: 14px; background: var(--nestor); font-size: 14px; }
+.crew-account span { flex: 1 1 180px; }
+.crew-account .btn { min-height: 44px; }
+
+/* The devices that can open crew entries */
+.crew-devices { list-style: none; margin: 6px 0 14px; padding: 0; border: 1.5px solid var(--ink); border-radius: 14px; background: #fff; }
+.crew-devices li { padding: 10px 14px; font-size: 14px; line-height: 1.4; }
+.crew-devices li + li { border-top: 1px solid var(--rule); }
+.crew-devices .dim { color: var(--dim); font-size: 13px; }
+
+.segmented { display: inline-flex; gap: 4px; padding: 3px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; }
+.segmented button { min-height: 44px; padding: 0 14px; border: none; border-radius: 999px; background: none; font: 700 13px var(--ui); color: var(--ink); }
+.segmented button.active { background: var(--screen); color: var(--glow); }
+
+/* ---------- buttons: one family. Tangerine to go ahead, paper with an ink edge for the rest ---------- */
+.btn {
+  min-height: 48px; padding: 0 20px; border: 1.5px solid var(--ink); border-radius: 999px; box-shadow: var(--shadow);
+  background: var(--tangerine); color: var(--ink); font: 800 15px var(--ui); letter-spacing: .02em;
+}
+.btn:active, .reset-bar:active, .add-btn:active { transform: translateY(2px); box-shadow: none; }
+.btn.secondary { background: var(--paper); }
+.btn.danger { background: var(--paper); border-color: var(--red); color: var(--red-text); box-shadow: 0 2px 0 var(--red); }
+.btn.small { min-height: 44px; padding: 0 16px; font-size: 14px; }
+#suggestOrderBtn { display: block; width: 100%; margin-top: 10px; }
+.add-btn {
+  display: block; width: 100%; min-height: 48px; margin-top: 10px; padding: 0 16px; text-align: center;
+  background: none; border: 1.5px dashed var(--ink); border-radius: 999px; font: 800 14px var(--ui); color: var(--ink);
+}
+.reset-bar {
+  display: none; width: 100%; min-height: 48px; border: 1.5px solid var(--ink); border-radius: 999px; box-shadow: var(--shadow);
+  background: var(--mango); color: var(--ink); font: 800 14px var(--ui); letter-spacing: .08em; text-transform: uppercase;
+}
+.reset-bar.show { display: block; }
+#btnReset { margin-bottom: 14px; }
+#addBillBannerBtn { width: auto; margin: 0 16px 10px; }
+#screen-bills.active { padding-bottom: 56px; }
+
+/* ---------- fields ---------- */
+.form { padding: 12px 0 14px; }
+.form-row { margin-bottom: 14px; }
+.form-row label { display: block; font: 700 12px/1.4 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+.form-row input:not([type=checkbox]), .form-row select {
+  width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--rule); border-radius: 12px; background: #fff;
+  -webkit-appearance: none; appearance: none; font: 600 16px var(--ui);
+}
+.form-row input:focus, .form-row select:focus { outline: none; border-color: var(--ink); }
+.form-row input[type=checkbox] { width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--screen); }
+.form-row label:has(input[type=checkbox]) { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
+.form-actions { display: flex; gap: 10px; margin-top: 8px; position: sticky; bottom: -8px; background: var(--paper); padding: 10px 0 12px; }
+input[type=date] { min-height: 48px; }
+
+/* ---------- debts ---------- */
+.debt-buckets { margin-top: 4px; }
+.promo-row { background: #fff; border: 1.5px solid var(--rule); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.promo-row-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.promo-title-input { flex: 1; min-width: 0; font: 800 12px var(--ui); letter-spacing: .12em; background: none; border: none; border-bottom: 1.5px dashed var(--rule); padding: 4px 0 6px; }
+.promo-title-input::placeholder { color: var(--dim); }
+.promo-title-input:focus { outline: none; border-bottom-color: var(--ink); }
+.promo-collapse-btn { flex-shrink: 0; min-width: 44px; min-height: 44px; background: none; border: none; font-size: 13px; color: var(--dim); }
+.promo-row-summary { font-size: 14px; color: var(--dim); margin-bottom: 2px; }
+.promo-row-body.collapsed { display: none; }
+.remove-row-btn { min-height: 44px; background: none; border: none; padding: 0; color: var(--red-text); text-decoration: underline; text-underline-offset: 3px; font: 700 13px var(--ui); }
+.debt-rank { display: flex; flex-direction: column; gap: 4px; }
+.debt-rank button { width: 44px; height: 44px; padding: 0; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: 13px; }
+.debt-rank button:active { background: var(--screen); color: var(--glow); }
+.debt-signals { font-size: 13.5px; line-height: 1.45; margin-top: 6px; color: var(--dim); }
+.debt-signals.urgent { color: var(--red-text); font-weight: 800; }
+.debt-signals.warn { color: var(--amber); font-weight: 800; }
+.debt-amt-col { display: flex; flex-direction: column; align-items: flex-end; }
+.debt-promo-bal { text-align: right; white-space: nowrap; font-size: 13.5px; font-weight: 800; color: var(--red-text); margin-top: 2px; }
+
+/* ---------- the crew's line on Income, and the note when entries land ---------- */
+.crew-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; padding: 10px 14px; background: #fff; border: 1.5px solid var(--rule); border-radius: 14px; font-size: 14px; line-height: 1.4; }
+.crew-status:empty { display: none; }
+.crew-text { flex: 1; min-width: 160px; }
+.crew-light { flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--quiet); }
+.crew-status.on .crew-light { background: var(--lamp); }
+.crew-status.trouble { border-color: var(--red); background: var(--red-pale); color: var(--red-text); }
+.crew-status.trouble .crew-light { background: var(--red); }
+.crew-note {
+  position: fixed; z-index: 20; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 72px); width: calc(100% - 32px); max-width: 488px;
+  padding: 12px 16px; border-radius: 14px; border: 2px solid var(--rim); background: var(--screen); color: var(--glow);
+  font: 700 14px/1.4 var(--ui); box-shadow: var(--shadow);
+  opacity: 0; transform: translate(-50%, -8px); pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+}
+.crew-note.show { opacity: 1; transform: translate(-50%, 0); }
