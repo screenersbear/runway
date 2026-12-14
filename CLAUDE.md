@@ -1,7 +1,7 @@
 # Let The King See (runway): notes for Claude
 
 A small single-page web app (`index.html`, `sw.js`, `manifest.json`) published on GitHub Pages at
-https://screenersbear.github.io/runway/. `deploy.command` is a Mac shortcut for add, commit, push.
+https://screenersbear.github.io/runway/ (the old address: it now only moves people to https://letthekingsee.github.io/). `deploy.command` is a Mac shortcut for add, commit, push.
 His money numbers live only in the browser's storage on each device (`localStorage` key `runway_v1`).
 
 ## Files
@@ -44,7 +44,8 @@ where he can remove any device that isn't his.
 
 Every app on screenersbear.github.io shares one browser storage, so a script from any of those public repos could read
 this app's data and use its device key. The app moves to an address of its own: a GitHub organization's site
-(`<org>.github.io`), set as `NEW_HOME` in `lib/move-rules.js`. Empty means nothing moves.
+(`<org>.github.io`), set as `NEW_HOME` in `lib/move-rules.js`. Empty means nothing moves. Since 2026-12-14 the
+new address is https://letthekingsee.github.io/ (organization `letthekingsee`, repo `letthekingsee/letthekingsee.github.io`).
 
 - At the old address (`movesFrom`), the app shows only the move screen (`lib/move-view.js`): save the move file (his
   data and the GitHub key crew logging uses, through the share sheet or a download), open the new address, then wipe
@@ -56,7 +57,9 @@ this app's data and use its device key. The app moves to an address of its own: 
   Safari's, so the move goes through a file he picks inside the new Home Screen app.
 - Keys in `runway/keys.json` note the address they were made at (`home`); the device list marks keys from elsewhere
   "(old address)".
-- After the move, the app's code lives in the new repository; this repository keeps only what the old address needs.
+- After the move, the app's code lives in the new repository (`letthekingsee/letthekingsee.github.io`): change the app
+  there. This repository keeps the same code frozen so the old address can move people and wipe itself; change it only
+  for the move screen.
 
 Never write an amount, a client name, an invoice detail or a key into this repo: it is public.
 
