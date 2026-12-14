@@ -117,12 +117,30 @@ test('devicesIn: every device in the list, for him to check, with this one marke
   const text = JSON.stringify({ keys: [{ id: 'd1', name: 'iPhone', added: '2026-12-14', seen: '2026-12-14' }, { id: 'd2', name: '', added: '2026-12-15' }, null] });
   const list = E.devicesIn(text, 'd2');
   assert.deepEqual(list, [
-    { id: 'd1', name: 'iPhone', added: '2026-12-14', seen: '2026-12-14', mine: false },
-    { id: 'd2', name: 'a device', added: '2026-12-15', seen: '', mine: true }]);
+    { id: 'd1', name: 'iPhone', added: '2026-12-14', seen: '2026-12-14', mine: false, elsewhere: false },
+    { id: 'd2', name: 'a device', added: '2026-12-15', seen: '', mine: true, elsewhere: false }]);
   assert.deepEqual(E.devicesIn('broken', 'd1'), []);
   assert.deepEqual(E.newDevices(list, null), [], 'the first look: nothing is new');
   assert.deepEqual(E.newDevices(list, ['d2']).map((x) => x.id), ['d1']);
   assert.deepEqual(E.newDevices(list, ['d1']), [], 'this device is never new to itself');
+});
+
+test('withDeviceKey with an address: noted on the key, written again when the app runs somewhere new', () => {
+  const dev = { id: 'd1', name: 'iPhone', added: '2026-12-14', jwk: { n: 'NNN', e: 'AQAB' } };
+  const here = E.withDeviceKey(null, dev, '2026-12-14', 'https://new.example');
+  assert.equal(JSON.parse(here).keys[0].home, 'https://new.example');
+  assert.equal(E.withDeviceKey(here, dev, '2026-12-15', 'https://new.example'), null, 'same address, used this week: nothing to write');
+  assert.equal(E.withDeviceKey(here, dev, '2026-12-15'), null, 'no address given: the one noted stands');
+  const before = E.withDeviceKey(null, dev, '2026-12-14');
+  assert.equal(JSON.parse(E.withDeviceKey(before, dev, '2026-12-15', 'https://new.example')).keys[0].home, 'https://new.example', 'a key from before addresses gets one');
+  assert.equal(JSON.parse(E.withDeviceKey(here, dev, '2026-12-15', 'https://other.example')).keys[0].home, 'https://other.example');
+});
+
+test('devicesIn with an address: a key made at another address, or before addresses, is marked elsewhere', () => {
+  const text = JSON.stringify({ keys: [{ id: 'me', home: 'https://old.example' }, { id: 'a', home: 'https://new.example' }, { id: 'b', home: 'https://old.example' }, { id: 'c' }] });
+  assert.deepEqual(E.devicesIn(text, 'me', 'https://new.example').map((x) => [x.id, x.elsewhere]), [['me', false], ['a', false], ['b', true], ['c', true]],
+    'this device is never elsewhere to itself');
+  assert.ok(E.devicesIn(text, 'me').every((x) => x.elsewhere === false), 'no address: nothing marked');
 });
 
 test('withoutDevice: takes one device off the list, or says nothing changed', () => {

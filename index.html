@@ -40,6 +40,12 @@
     <!-- ================= SCREEN A: RUNWAY ================= -->
     <section id="screen-runway" class="screen active">
 
+      <div id="moveIn" class="move-in" hidden>
+        <div class="section-title">MOVING IN?</div>
+        <p class="hint">If you used Let the King See at its old address, pick the move file you saved there. Your numbers and the crew's logging come with it.</p>
+        <button class="btn" type="button" id="btnMoveIn">Pick the move file</button>
+      </div>
+
       <div class="cash-screen">
       <div class="label line emphasis info-toggle" data-target="info-spendable">CASH ON HAND <span class="info-dot">&#9432;</span></div>
       <div class="info-box" id="info-spendable">Every account you haven't excluded, added together, credit cards never count. This is cash you can use today.</div>
@@ -190,6 +196,8 @@
 <script src="lib/agent-crypto.js"></script>
 <script src="lib/agent-sync.js"></script>
 <script src="lib/agent-view.js"></script>
+<script src="lib/move-rules.js"></script>
+<script src="lib/move-view.js"></script>
 <script>
 (function(){
 "use strict";
@@ -252,7 +260,9 @@ var startupChanged = clearExpiredPromos();
 if(reconcileDebtBalances()) startupChanged = true;
 if(startupChanged) persist();
 
-function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA)); }
+// Set once the old address has wiped itself (move-view.js): nothing is written there again.
+var WIPED = false;
+function persist(){ if(!WIPED) localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA)); }
 function save(){ clearExpiredPromos(); reconcileDebtBalances(); persist(); renderAll(); }
 
 /* ============ HELPERS ============ */
@@ -1103,6 +1113,7 @@ function renderAll(){
   renderBills();
   renderIncome();
   renderPriority();
+  if(window.MoveView) window.MoveView.renderCard();
 }
 
 /* ============ COLLAPSE TOGGLES ============ */
@@ -2056,6 +2067,7 @@ function downloadFile(filename, content, mime){
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return true;
 }
 
 function csvCell(v){
@@ -2150,33 +2162,39 @@ function appDataModalHtml(){
     '</div>' +
   '</div>';
 }
+/* Everything in the app replaced by a backup or a move file's data. */
+function replaceData(parsed){
+  var def = defaultData();
+  for(var k in def){ if(parsed[k]===undefined) parsed[k]=def[k]; }
+  parsed.debts = (parsed.debts||[]).map(normalizeDebt);
+  parsed.bills = (parsed.bills||[]).map(normalizeBill);
+  // The backup's own lists of the crew's entries it already holds; anything newer
+  // is read again from the inbox on the next check.
+  ['agentSeen','agentApplied','agentNew'].forEach(function(k){ parsed[k] = Array.isArray(parsed[k]) ? parsed[k] : []; });
+  DATA = parsed;
+  if(window.AgentSync){ AgentSync.forget(); AgentSync.tick(); }
+  reconcileDebtBalances();
+  persist();
+  renderAll();
+}
+
 document.getElementById('importFile').addEventListener('change', function(e){
   var file = e.target.files[0];
   if(!file) return;
   var reader = new FileReader();
   reader.onload = function(){
-    try{
-      var parsed = JSON.parse(reader.result);
-      var def = defaultData();
-      for(var k in def){ if(parsed[k]===undefined) parsed[k]=def[k]; }
-      parsed.debts = (parsed.debts||[]).map(normalizeDebt);
-      parsed.bills = (parsed.bills||[]).map(normalizeBill);
-      // The backup's own lists of the crew's entries it already holds; anything newer
-      // is read again from the inbox on the next check.
-      ['agentSeen','agentApplied','agentNew'].forEach(function(k){ parsed[k] = Array.isArray(parsed[k]) ? parsed[k] : []; });
-      DATA = parsed;
-      if(window.AgentSync){ AgentSync.forget(); AgentSync.tick(); }
-      reconcileDebtBalances();
-      persist();
-      renderAll();
-      alert('Import complete.');
-    }catch(err){
-      alert('That file could not be read as Runway data.');
-    }
+    Promise.resolve().then(function(){ return window.MoveView.bringIn(reader.result); }).then(function(got){
+      alert(got.move
+        ? 'Your numbers are here. The move file holds them and your GitHub key, so delete it from Files now.'
+        : 'Import complete.');
+    }, function(err){
+      alert((err && err.message) || 'That file could not be read as Let the King See data.');
+    });
   };
   reader.readAsText(file);
   e.target.value = '';
 });
+document.getElementById('btnMoveIn').addEventListener('click', function(){ document.getElementById('importFile').click(); });
 
 function recordMonthlyPayments(){
   var paidBills = DATA.bills.filter(function(b){ return b.paid; });
@@ -2445,6 +2463,9 @@ window.RunwayApp = {
   save: function(notes){ save(); window.AgentView.showNote(notes); },
   closeModal: closeModal,
   money: fmt,
+  download: downloadFile,
+  replaceData: replaceData,
+  forgetAll: function(){ WIPED = true; localStorage.removeItem(STORAGE_KEY); DATA = defaultData(); },
   onStatus: function(s){ window.AgentView.renderStatus(s); }
 };
 document.getElementById('btnCrew').addEventListener('click', function(){ window.AgentView.openSheet(); });
@@ -2452,8 +2473,15 @@ document.getElementById('btnCrew').addEventListener('click', function(){ window.
 /* ============ INIT ============ */
 renderAll();
 fitHeaderTitle();
-if(!maybeShowDebtCatchUp()) maybeShowWeeklyBillsPopup();
-window.AgentSync.start(window.RunwayApp);
+if(window.MoveView.isOld()){
+  // The old, shared address: only the move screen. The crew's entries still come in
+  // where logging was already on, so nothing waiting is lost before the move file.
+  window.MoveView.showOld();
+  window.AgentSync.startIfSetUp(window.RunwayApp);
+} else {
+  if(!maybeShowDebtCatchUp()) maybeShowWeeklyBillsPopup();
+  window.AgentSync.start(window.RunwayApp);
+}
 
 })();
 </script>

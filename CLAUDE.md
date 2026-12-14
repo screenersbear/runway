@@ -40,9 +40,23 @@ Entries arrive only while the app is open (and the moment it opens); nothing is 
 When a device not seen before appears in `keys.json`, the Income line says so until he opens the Crew logging sheet,
 where he can remove any device that isn't his.
 
-Known limit: every app on screenersbear.github.io shares one browser origin, so a script from any of those repos
-could read this app's storage and use the device key there. A separate address for this app would close that; it is
-his decision (asked 2026-12-14).
+## The move to its own address (Starky, 2026-12-14: "Move it")
+
+Every app on screenersbear.github.io shares one browser storage, so a script from any of those public repos could read
+this app's data and use its device key. The app moves to an address of its own: a GitHub organization's site
+(`<org>.github.io`), set as `NEW_HOME` in `lib/move-rules.js`. Empty means nothing moves.
+
+- At the old address (`movesFrom`), the app shows only the move screen (`lib/move-view.js`): save the move file (his
+  data and the GitHub key crew logging uses, through the share sheet or a download), open the new address, then wipe
+  this old copy (its data, the `runway-sync` store, its key on the crew's list, its `runway-*` caches and its worker;
+  never Rounds' or the notebooks'). The crew's loop runs there only where logging was already on
+  (`startIfSetUp`), so no new key is ever made at the old address.
+- At the new address, an empty app offers MOVING IN? and brings the move file in (`bringIn`, also through Import),
+  using its GitHub key only when this device has none. iPhone Home Screen apps keep their own storage, apart from
+  Safari's, so the move goes through a file he picks inside the new Home Screen app.
+- Keys in `runway/keys.json` note the address they were made at (`home`); the device list marks keys from elsewhere
+  "(old address)".
+- After the move, the app's code lives in the new repository; this repository keeps only what the old address needs.
 
 Never write an amount, a client name, an invoice detail or a key into this repo: it is public.
 
