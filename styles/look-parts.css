@@ -147,7 +147,8 @@ body.moving { overflow: hidden; }
 .move-link { color: var(--ink); font-weight: 700; white-space: nowrap; }
 .move-steps { margin: 0; padding-left: 22px; }
 .move-steps li { margin: 0 0 18px; line-height: 1.45; }
-.move-steps .btn { display: block; width: 100%; margin-top: 10px; min-height: 44px; }
+.move-steps .btn { display: block; width: 100%; margin-top: 10px; min-height: 44px; box-sizing: border-box; text-align: center; text-decoration: none; }
+.move-card .form-actions { background: none; position: static; padding: 0; }
 .move-done { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--screen); }
 .move-in { background: var(--nestor); border: 1px dashed var(--ink); border-radius: 14px; padding: 16px; margin: 0 0 18px; }
 .move-in[hidden] { display: none; }

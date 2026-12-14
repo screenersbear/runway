@@ -190,7 +190,7 @@
   <div class="modal-card" id="modalCard"></div>
 </div>
 
-<input type="file" id="importFile" accept="application/json" style="display:none">
+<input type="file" id="importFile" accept="application/json,.json" style="display:none">
 
 <script src="lib/agent-entries.js"></script>
 <script src="lib/agent-crypto.js"></script>
@@ -2185,7 +2185,9 @@ document.getElementById('importFile').addEventListener('change', function(e){
   reader.onload = function(){
     Promise.resolve().then(function(){ return window.MoveView.bringIn(reader.result); }).then(function(got){
       alert(got.move
-        ? 'Your numbers are here. The move file holds them and your GitHub key, so delete it from Files now.'
+        ? (got.github
+          ? 'Your numbers are here. The move file holds them and your GitHub key, so delete it from Files now.'
+          : 'Your numbers are here. The move file holds them, so delete it from Files now.')
         : 'Import complete.');
     }, function(err){
       alert((err && err.message) || 'That file could not be read as Let the King See data.');

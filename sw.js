@@ -1,4 +1,4 @@
-var CACHE = 'runway-v8';
+var CACHE = 'runway-v9';
 var ASSETS = ['./', './index.html', './manifest.json', './icon.png', './styles/look.css', './styles/look-parts.css',
   './fonts/figtree-latin.woff2', './lib/agent-entries.js', './lib/agent-crypto.js', './lib/agent-sync.js', './lib/agent-view.js',
   './lib/move-rules.js', './lib/move-view.js'];
@@ -11,7 +11,7 @@ self.addEventListener('install', function(e){
 self.addEventListener('activate', function(e){
   e.waitUntil(
     caches.keys().then(function(keys){
-      return Promise.all(keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+      return Promise.all(keys.filter(function(k){ return /^runway-/.test(k) && k !== CACHE; }).map(function(k){ return caches.delete(k); }));
     })
   );
   self.clients.claim();

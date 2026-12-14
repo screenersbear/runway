@@ -143,3 +143,43 @@ test('a backup or a broken file at the new address', { timeout: 60000 }, async (
   assert.ok(fresh.d.querySelector('#crewStatus.off'), 'a backup carries no key');
   fresh.close();
 });
+
+test('wiping before the file is saved warns and offers the save first; Not yet goes back', { timeout: 60000 }, async () => {
+  const gh = fakeGitHub();
+  const old = await open(gh, { url: OLD, newHome: NEW, ready: moving });
+  assert.ok(old.d.querySelector('#moveOpen').getAttribute('href') === NEW, 'step 2 has its own link');
+  click(old.d, '#moveWipe');
+  await until(() => old.d.querySelector('#moveWipeYes'));
+  assert.match(moving(old.w).textContent, /haven't saved the move file/);
+  click(old.d, '#moveWipeNo');
+  await until(() => old.d.querySelector('#moveSave'));
+  assert.ok(data(old.w).accounts.length > 0, 'Not yet keeps everything');
+  let file = null;
+  old.w.RunwayApp.download = (name, text) => { file = text; return true; };
+  click(old.d, '#moveWipe');
+  await until(() => old.d.querySelector('#moveSaveFirst'));
+  click(old.d, '#moveSaveFirst');
+  await until(() => file && old.d.querySelector('.move-done'));
+  click(old.d, '#moveWipe');
+  await until(() => old.d.querySelector('#moveWipeYes'));
+  assert.doesNotMatch(moving(old.w).textContent, /haven't saved/, 'saved: no warning');
+  assert.equal(old.d.querySelector('#moveSaveFirst'), null);
+  assert.deepEqual(old.errors, []);
+  old.close();
+});
+
+test('picking a move file with no key says nothing about a key', { timeout: 60000 }, async () => {
+  const gh = fakeGitHub();
+  const fresh = await open(gh, { url: NEW + 'index.html', newHome: NEW, sample: false });
+  const said = [];
+  fresh.w.alert = (t) => said.push(t);
+  const text = fresh.w.MoveRules.makeMoveFile({ accounts: [{ id: 'a', name: 'Savings', balance: 5 }] }, null, '2026-12-14');
+  const input = fresh.d.getElementById('importFile');
+  Object.defineProperty(input, 'files', { value: [new fresh.w.File([text], 'move.json', { type: 'application/json' })], configurable: true });
+  input.dispatchEvent(new fresh.w.Event('change'));
+  await until(() => said.length);
+  assert.match(said[0], /Your numbers are here/);
+  assert.doesNotMatch(said[0], /GitHub key/);
+  assert.equal(data(fresh.w).accounts[0].name, 'Savings');
+  fresh.close();
+});
