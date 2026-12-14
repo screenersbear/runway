@@ -4,7 +4,7 @@
   "description": "Let The King See: checks for the app and the crew's logging",
   "scripts": {
     "test:unit": "node --test tests/unit/*.test.js",
-    "test:dom": "node --test tests/dom/*.test.mjs",
+    "test:dom": "node --test --test-force-exit tests/dom/*.test.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "test": "npm run test:unit && npm run test:dom"
   },
