@@ -1,1 +1,4 @@
 .DS_Store
+node_modules/
+tests/e2e/shots/
+.second-look/

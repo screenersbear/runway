@@ -1,0 +1,142 @@
+{
+  "name": "Let The King See",
+  "what": "a build of Let The King See (the runway repo): his personal money app on GitHub Pages, whose numbers stay on his own devices, with the crew's invoices and payments arriving locked so only his devices can open them (CLAUDE.md, 'Crew logging')",
+  "make": [
+    "python3",
+    "-m",
+    "secondlook",
+    "build-make",
+    "secondlook.json"
+  ],
+  "measure": [
+    "python3",
+    "-m",
+    "secondlook",
+    "build-measure",
+    "secondlook.json"
+  ],
+  "review": "claude",
+  "tries": 1,
+  "timeout": 3600,
+  "fixes": "Name each fix as the file and what to change; the next build makes it. A bug gets its failing test first.",
+  "build": {
+    "commands": [
+      {
+        "name": "Unit tests",
+        "run": [
+          "npm",
+          "run",
+          "test:unit"
+        ],
+        "timeout": 300
+      },
+      {
+        "name": "Page tests",
+        "run": [
+          "npm",
+          "run",
+          "test:dom"
+        ],
+        "timeout": 600
+      },
+      {
+        "name": "Browser tests",
+        "run": [
+          "npm",
+          "run",
+          "test:e2e"
+        ],
+        "on": [
+          "mac",
+          "linux"
+        ],
+        "timeout": 900
+      },
+      {
+        "name": "Security audit",
+        "run": [
+          "npm",
+          "audit",
+          "--audit-level=high"
+        ],
+        "timeout": 300
+      }
+    ],
+    "watch": [
+      {
+        "name": "No skipped tests",
+        "files": "^tests/",
+        "pattern": "\\.only\\(|\\b(it|test|describe)\\.(skip|todo)\\(|\\{\\s*skip:\\s*true"
+      },
+      {
+        "name": "No money in a repo file",
+        "files": "\\.(json|csv)$",
+        "pattern": "\"(amount|balance|amountFull|amountMin)\"\\s*:\\s*[0-9]"
+      }
+    ],
+    "skip": [
+      "package-lock\\.json$",
+      "^fonts/"
+    ]
+  },
+  "rules": [
+    {
+      "key": "unit",
+      "says": "The unit tests pass: entries applied once, payments matched to invoices, locked entries opened only with the right key",
+      "checks": [
+        "Unit tests"
+      ]
+    },
+    {
+      "key": "page",
+      "says": "The page tests pass: the app opens with no errors, crew logging turns on, entries land within seconds, nothing about money is sent",
+      "checks": [
+        "Page tests"
+      ]
+    },
+    {
+      "key": "browser",
+      "says": "The browser tests pass on a phone-sized screen, tap sizes included",
+      "checks": [
+        "Browser tests"
+      ]
+    },
+    {
+      "key": "audit",
+      "says": "No high or critical security advisory",
+      "checks": [
+        "Security audit"
+      ]
+    },
+    {
+      "key": "private",
+      "says": "Nothing private is added (keys, passwords, amounts, client names, personal details)",
+      "checks": [
+        "Secret check",
+        "No money in a repo file"
+      ]
+    },
+    {
+      "key": "skips",
+      "says": "No test is skipped or singled out",
+      "checks": [
+        "No skipped tests"
+      ]
+    },
+    {
+      "key": "asked",
+      "says": "The change does what its build asked for, and nothing it didn't",
+      "by": "eyes"
+    },
+    {
+      "key": "money",
+      "says": "Money stays on his devices: the app only reads the crew's locked inbox, writes nothing to GitHub but its own public key, and the service worker never keeps GitHub answers",
+      "by": "eyes"
+    },
+    {
+      "key": "look",
+      "says": "Anything you can see follows the JOB SYSTEM look and his taste.md (contrast, 44-point taps, plain words, no emoji, files under 300 lines)",
+      "by": "eyes"
+    }
+  ]
+}

@@ -1,13 +1,46 @@
-# Runway: notes for Claude
+# Let The King See (runway): notes for Claude
 
 A small single-page web app (`index.html`, `sw.js`, `manifest.json`) published on GitHub Pages at
 https://screenersbear.github.io/runway/. `deploy.command` is a Mac shortcut for add, commit, push.
+His money numbers live only in the browser's storage on each device (`localStorage` key `runway_v1`).
+
+## Files
+
+- `index.html`: the screens and the app's main logic.
+- `styles/look.css`, `styles/look-parts.css`: the JOB SYSTEM look (Figtree from `fonts/`, ink, paper, the green
+  screen for cash on hand, tangerine buttons). Keep each file under 300 lines.
+- `lib/agent-entries.js`: how a crew entry changes the money data (pure, unit tested).
+- `lib/agent-crypto.js`: the device key pair and opening a locked entry (WebCrypto).
+- `lib/agent-sync.js`: finding the GitHub key, sending the device's public key once, checking the inbox.
+- `lib/agent-view.js`: the crew line on Income, the note, the tab dot and the Crew logging sheet.
+
+## Crew logging
+
+The crew (Rose, in JOB SYSTEM) logs each invoice sent and payment received here at the same time she logs it in
+Dubsado, with `runway_log.py` from the studio's steps/tools. It goes through his private repo
+`screenersbear/rounds-data`, folder `runway/`:
+
+- `keys.json`: the public key of each of his devices (RSA-OAEP, SHA-256, 3072 bits). A device makes its own pair
+  in the browser; the private key can't be taken out of it. A device adds its own key once and writes nothing else.
+- `inbox.json`: `{version: 1, entries: [{id, at, for: {deviceId: [base64 blocks]}}]}`. Each entry is locked
+  separately for every device. The crew can add entries but can't read them back. Nothing in either file is an
+  amount, a name or a date of his money.
+
+The app checks the inbox every 5 seconds while it is open (a "not modified" answer costs nothing), opens new entries,
+adds them to Income and remembers their ids so a copy or a restored backup never adds them twice. It uses its own
+pasted key first, then the key Rounds or the notebooks already keep on this site, so usually nothing needs pasting.
+`sw.js` never caches GitHub answers.
+
+Never write an amount, a client name, an invoice detail or a key into this repo: it is public.
 
 ## Checks from a cloud session (Linux)
 
-No test suite yet. Before pushing, open `index.html` with Playwright (preinstalled in cloud sessions)
-and check it loads with no console errors. If you change cached files, bump the cache name in `sw.js`
-so phones pick up the new version.
+- `npm test`: unit tests and page tests (the whole app in jsdom, with GitHub stood in for).
+- `npm run test:e2e`: Playwright on a phone-sized screen with screenshots in `tests/e2e/shots/`; needs a browser
+  (his Mac, or a cloud session that has Playwright's).
+- `secondlook.json` plugs the app into Second Look.
+
+If you change cached files, bump the cache name in `sw.js` so phones pick up the new version.
 
 ## Stays on the Mac
 

@@ -1,0 +1,153 @@
+/* Let the King See in the JOB SYSTEM look (Starky, 2026-12-14: "redesigned to look like an app out of the job
+   system world"): the office's paper and ink, Figtree, the boss computer's beige case and green screen for the cash
+   on hand, tangerine and mango for what to press and what's new, flat colour with a hard ink shadow, no ink lines.
+   The page frame lives here; rows, badges, buttons, forms and the crew's line are in look-parts.css. */
+@font-face {
+  font-family: "Figtree";
+  src: url("../fonts/figtree-latin.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+:root {
+  --ink: #313D45; --paper: #FAFAF7; --dim: #5C666D; --quiet: #8A939A; --line: #E1E1DC; --rule: #E3DED3;
+  --case: #E4D8BC; --case-low: #D6C9AA; --rim: #3A3F45; --screen: #2D4A3E; --glow: #A9D8B8; --soft: #7FAE90; --faint: #4F7563;
+  --tangerine: #FF8A3D; --tangerine-pale: #FFE2CC; --mango: #FFD100; --nestor: #FBF3C9; --lamp: #8BD3A0;
+  --red: #D93A2B; --red-text: #B8321F; --red-pale: #FDF0EE;
+  --ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow: 0 2px 0 var(--ink);
+  /* the names the app's own code still uses */
+  --danger: var(--red-text); --success: #2F7A3D; --amber: #9A6500; --rule-solid: var(--ink); --row: 28px; --margin-x: 0px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; background: var(--paper); overscroll-behavior: none; }
+body {
+  color: var(--ink); font: 500 16px/1.4 var(--ui); -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+button, input, select, textarea { font-family: inherit; font-size: 16px; color: var(--ink); }
+button { cursor: pointer; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+#app { max-width: 520px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+/* ---------- the top: paper, the menu ring, the name ---------- */
+header {
+  position: sticky; top: 0; z-index: 5; background: var(--paper);
+  padding-top: env(safe-area-inset-top, 0); box-shadow: 0 1.5px 0 var(--rule);
+}
+.header-row { display: flex; align-items: center; gap: 12px; height: 64px; position: relative; padding: 0 16px; }
+.menu-btn {
+  flex-shrink: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: var(--paper); border: 1.5px solid var(--ink); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.menu-btn span { display: block; width: 16px; height: 1.5px; border-radius: 2px; background: var(--ink); }
+.menu-btn:active { transform: translateY(2px); box-shadow: none; }
+header h1 {
+  font: 800 20px/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--ink);
+  white-space: nowrap; overflow: hidden; min-width: 0; flex: 1 1 auto;
+}
+.menu-dropdown {
+  display: none; flex-direction: column; position: absolute; top: calc(100% - 4px); left: 16px; width: 240px; z-index: 10;
+  background: #fff; border: 1.5px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 var(--ink); overflow: hidden;
+}
+.menu-dropdown.open { display: flex; }
+.menu-dropdown button {
+  background: none; border: none; text-align: left; min-height: 48px; padding: 0 18px; margin: 0;
+  font: 600 15px var(--ui); color: var(--ink); border-bottom: 1.5px solid var(--rule);
+}
+.menu-dropdown button:last-child { border-bottom: none; }
+.menu-dropdown button:active { background: var(--nestor); }
+
+/* ---------- the page ---------- */
+main { flex: 1; position: relative; padding: 18px 16px 150px; }
+.screen { display: none; }
+.screen.active { display: block; }
+
+.line { line-height: 1.5; padding: 4px 0; }
+.line.tight { padding-bottom: 0; }
+.label { font: 700 12px/1.4 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.label.emphasis { color: var(--ink); }
+.value { font: 800 44px/1.15 var(--ui); letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.value.small { font-size: 24px; }
+.muted { color: var(--dim); }
+.hint { font-size: 14px; line-height: 1.45; color: var(--dim); padding: 4px 0 12px; }
+
+/* ---------- the cash on hand: the boss computer's green screen in its beige case ---------- */
+.cash-screen {
+  position: relative; overflow: hidden; margin: 10px 10px 26px; padding: 18px 20px 20px;
+  background: var(--screen); color: var(--glow); border: 8px solid var(--rim); border-radius: 22px;
+  box-shadow: 0 0 0 10px var(--case), 0 14px 0 0 var(--case-low);
+}
+.cash-screen::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .10) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .3) 100%);
+}
+.cash-screen .label, .cash-screen .label.emphasis { color: var(--glow); }
+.cash-screen .info-dot { color: var(--soft); }
+.cash-screen .value { color: var(--glow); text-shadow: 0 0 8px rgba(169, 216, 184, .35); padding-top: 4px; }
+.cash-screen .info-box { background: none; border-left-color: var(--soft); color: var(--glow); }
+
+.window-days-select {
+  min-height: 44px; padding: 0 34px 0 14px; margin-left: 4px; border: 1.5px solid var(--ink); border-radius: 999px;
+  background: #fff; -webkit-appearance: none; appearance: none; font: 700 15px var(--ui); color: var(--ink); box-shadow: var(--shadow);
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: right 16px top 19px, right 11px top 19px; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+}
+
+/* ---------- section titles: small capitals with a dashed rule, never a box ---------- */
+.section-title {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; padding: 6px 0;
+  font: 800 12px/1.3 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--dim);
+  border-bottom: 1.5px dashed var(--rule);
+}
+.collapse-toggle { cursor: pointer; }
+.collapse-arrow { margin-left: auto; font-size: 12px; color: var(--dim); }
+.list.collapsed { display: none; }
+.priority-section-title { font: 800 12px/1.3 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-top: 18px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--rule); }
+.priority-section-title:first-of-type { margin-top: 6px; }
+.two-col { display: flex; gap: 12px; margin-top: 10px; }
+.two-col > div { flex: 1; min-width: 0; background: #fff; border: 1.5px solid var(--rule); border-radius: 14px; padding: 12px 14px; }
+
+/* ---------- plain reads and warnings ---------- */
+.verdict { margin-top: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.45; background: #fff; border: 1.5px solid var(--rule); border-radius: 14px; cursor: pointer; }
+.verdict.bad { background: var(--red-pale); border-color: var(--red); color: var(--red-text); font-weight: 700; }
+.warning { margin-top: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.45; background: var(--red-pale); border: 1.5px solid var(--red); border-radius: 14px; color: var(--red-text); }
+.info-toggle { cursor: pointer; }
+.info-dot { font-size: 12px; color: var(--dim); margin-left: 3px; }
+.info-box { display: none; font-size: 14px; line-height: 1.45; color: var(--dim); padding: 6px 12px 10px; margin: 2px 0 6px; border-left: 3px solid var(--mango); }
+.info-box.open { display: block; }
+.reminder { font-size: 14px; line-height: 1.45; color: var(--dim); padding: 14px 0; border-top: 1.5px dashed var(--rule); margin-top: 10px; }
+
+/* ---------- the bottom: the beige case with its tabs ---------- */
+#bottomBar { position: fixed; bottom: 0; left: 0; right: 0; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; z-index: 10; }
+nav#tabbar {
+  display: flex; gap: 4px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0)); background: var(--case);
+  border-radius: 22px 22px 0 0; box-shadow: inset 0 -6px 0 var(--case-low);
+}
+nav#tabbar .tab {
+  position: relative; flex: 1; min-height: 48px; padding: 0 2px; border: none; border-radius: 999px; background: none;
+  font: 800 11.5px var(--ui); letter-spacing: .1em; color: var(--ink);
+}
+nav#tabbar .tab.active { background: var(--screen); color: var(--glow); box-shadow: inset 0 0 0 2px var(--rim); }
+nav#tabbar .tab.has-new::after {
+  content: ''; position: absolute; top: 7px; right: calc(50% - 30px); width: 10px; height: 10px; border-radius: 50%;
+  background: var(--tangerine); border: 1.5px solid var(--ink);
+}
+@media (min-width: 521px) { #bottomBar { left: 50%; transform: translateX(-50%); } }
+
+/* ---------- popups: a paper sheet with a hard shadow ---------- */
+.modal-overlay { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(49, 61, 69, .55); align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.open { display: flex; }
+html.modal-open, html.modal-open body { overflow: hidden; }
+.modal-overlay, .modal-card { overscroll-behavior: contain; }
+.modal-card {
+  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 20px; box-shadow: 0 4px 0 var(--ink);
+  width: 100%; max-width: 380px; max-height: 82vh; overflow-y: auto; padding: 20px 20px 8px;
+}
+.modal-card .section-title { margin-top: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
