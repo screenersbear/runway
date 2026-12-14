@@ -129,6 +129,8 @@
 
       <div id="crewStatus" class="crew-status" aria-live="polite"></div>
 
+      <div id="income-came-in"></div>
+
       <div class="section-title collapse-toggle" data-target="income-pending">PENDING <span class="muted" id="count-income-pending"></span><span class="collapse-arrow" id="arrow-income-pending">&#9662;</span></div>
       <div id="income-pending" class="list"></div>
       <button class="add-btn" id="addIncomeBtn" type="button">+ Add income</button>
@@ -893,14 +895,15 @@ function incomeRowHtml(i){
   var isNew = (DATA.agentNew || []).indexOf(i.id) !== -1;
   var toAccount = num(i.agentToAccount) > 0;
   var check = i.agentUnmatched ? ' <span class="badge check">NO MATCHING INVOICE</span>' : '';
+  var checkHint = i.agentUnmatched && i.received ? '<div class="hint crew-hint">No invoice here matched it, so it was added on its own. If it pays one you added yourself, tick that one received and delete this.</div>' : '';
   var recurBadge = i.recurrence === 'monthly' ? '<span class="badge onetime">MONTHLY</span>' : (recurrenceStep(i.recurrence) > 1 ? '<span class="badge onetime">'+recurrenceBadgeText(i.recurrence)+'</span>' : '');
   return '<div class="item' + (isNew ? ' is-new' : '') + '" data-id="'+i.id+'">' +
     '<div class="item-top">' +
       '<span class="item-name">' + (isNew ? '<span class="new-tag">NEW</span> ' : '') + escapeHtml(i.name) + '</span>' +
       '<span class="item-amt">' + fmt(i.amount) + '</span>' +
     '</div>' +
-    '<div class="item-sub">' + (i.received && i.receivedDate ? 'Received ' + fmtDate(i.receivedDate) : 'Expected ' + fmtDate(i.expectedDate)) + ' &middot; <span class="badge ' + badgeClass + '">' + badgeText + '</span> ' + fromBadge + recurBadge + check + '</div>' +
-    (toAccount ? '<div class="crew-account"><span>' + fmt(i.agentToAccount) + ' came in. Which account is it in?</span><button class="btn small" type="button" data-act="crew-to-account" data-id="'+i.id+'">Add to an account</button></div>' : '') +
+    '<div class="item-sub">' + (i.received && i.receivedDate ? 'Received ' + fmtDate(i.receivedDate) : 'Expected ' + fmtDate(i.expectedDate)) + ' &middot; <span class="badge ' + badgeClass + '">' + badgeText + '</span> ' + fromBadge + recurBadge + check + '</div>' + checkHint +
+    (toAccount ? '<div class="crew-account"><span>' + fmt(i.agentToAccount) + ' came in. Which account did it go into?</span><button class="btn small" type="button" data-act="crew-to-account" data-id="'+i.id+'">Pick the account</button></div>' : '') +
     '<div class="item-actions">' +
       '<label class="paid-check"><input type="checkbox" data-act="received" data-id="'+i.id+'" ' + (i.received?'checked':'') + '> received</label>' +
       '<button data-act="edit-income" data-id="'+i.id+'" type="button">edit</button>' +
@@ -912,8 +915,11 @@ function incomeRowHtml(i){
 function renderIncome(){
   // Crew payments still waiting for an account stay on top until he answers.
   var toAccount = AgentEntries.waitingForAccount(DATA);
-  var pending = toAccount.concat(DATA.income.filter(function(i){ return !i.received; })
-    .sort(function(a,b){ return daysUntil(a.expectedDate) - daysUntil(b.expectedDate); }));
+  var pending = DATA.income.filter(function(i){ return !i.received && toAccount.indexOf(i) === -1; })
+    .sort(function(a,b){ return daysUntil(a.expectedDate) - daysUntil(b.expectedDate); });
+  document.getElementById('income-came-in').innerHTML = toAccount.length
+    ? '<div class="section-title">CAME IN, PICK THE ACCOUNT <span class="muted">(' + toAccount.length + ')</span></div><div class="list">' + toAccount.map(incomeRowHtml).join('') + '</div>'
+    : '';
   var received = DATA.income.filter(function(i){ return i.received && toAccount.indexOf(i) === -1; })
     .sort(function(a,b){ return daysUntil(a.expectedDate) - daysUntil(b.expectedDate); });
 
